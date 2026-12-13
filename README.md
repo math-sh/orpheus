@@ -4,7 +4,7 @@ A development environment for AI coding agents. Each task runs an agent (Claude 
 Codex or a plain terminal) in its own git worktree, a kanban board shows which ones are
 waiting for you, and the bots you create can talk to each other.
 
-> Early stage, Linux only. The interface is currently in Portuguese.
+> Early stage, Linux only.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ npm run tauri dev
 ## How it works
 
 - Agent states come from the agent's own hooks, passed in through `--settings`, so your user configuration is never touched.
-- There are no built-in bots: create yours on the Bots screen. Each one lives in `~/.orpheus/bots/<name>/` (`bot.json`, `SOUL.md`, `MEMORY.md`). Deleting a bot moves its folder to `~/.orpheus/bots-excluidos/`.
+- There are no built-in bots: create yours on the Bots screen. Each one lives in `~/.orpheus/bots/<name>/` (`bot.json`, `SOUL.md`, `MEMORY.md`). Deleting a bot moves its folder to `~/.orpheus/deleted-bots/`.
 - Claude's permission requests and questions can be answered on the card or on the agent screen, and the terminal dialog keeps working. Codex and plain terminals are answered in the terminal only.
 - "Approve and merge" uses `gh pr merge` when there is an open pull request. Otherwise it runs `git merge --no-ff` into the branch the worktree was created from, and aborts the merge on conflict.
 - Worktrees live in `~/.orpheus/worktrees/` and the database in `~/.local/share/orpheus/`.
@@ -80,3 +80,7 @@ cargo run --example smoke_question -- <folder>
 - Resuming conversations after a restart.
 - Orchestrator mode, races, spend tracking and a mobile app.
 - Windows and macOS.
+
+## License
+
+[MIT](LICENSE)

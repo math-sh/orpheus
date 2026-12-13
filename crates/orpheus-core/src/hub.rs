@@ -1,4 +1,4 @@
-//! Dono do estado: agentes vivos, terminais, filas de entrega e projetos.
+//! Owns the state: live agents, terminals, delivery queues and projects.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -19,20 +19,20 @@ use crate::status::{self, HookEvent};
 use crate::store::Store;
 use crate::{git_diff, now_ms, worktree};
 
-/// Travas contra bots que se respondem sem parar.
+/// Guards against bots that keep replying to each other forever.
 const MAX_THREAD_MESSAGES: usize = 30;
 const MAX_LIVE_AGENTS: usize = 24;
 const STARTUP_GRACE: Duration = Duration::from_secs(12);
 const SHELL_QUIET_MS: u64 = 3_000;
-/// Um pouco menos que o limite do hook, para a resposta chegar antes dele.
+/// Slightly less than the hook timeout, so the answer arrives before it.
 const ASK_WAIT: Duration = Duration::from_secs(launch::PERMISSION_TIMEOUT_SECS - 20);
 
 pub struct Config {
-    /// Banco, configurações geradas e o script da CLI.
+    /// Database, generated settings and the CLI script.
     pub data_dir: PathBuf,
     pub bots_dir: PathBuf,
     pub worktrees_dir: PathBuf,
-    /// Executável e argumentos que implementam a CLI `orpheus`.
+    /// Executable and arguments that implement the `orpheus` CLI.
     pub cli_command: Vec<String>,
     pub programs: Programs,
 }
@@ -58,7 +58,7 @@ pub struct CreateAgent {
     pub worktree: bool,
     #[serde(default)]
     pub branch: Option<String>,
-    /// Diretório de trabalho quando não há worktree novo (padrão: o projeto).
+    /// Working directory when there is no new worktree (default: the project).
     #[serde(default)]
     pub cwd: Option<String>,
 }
@@ -80,7 +80,7 @@ struct Inner {
     pending: HashMap<String, Vec<Pending>>,
 }
 
-/// Um hook parado esperando a decisão do usuário.
+/// A hook on hold, waiting for the user's decision.
 struct Pending {
     question: Question,
     tool: String,
@@ -98,7 +98,7 @@ pub struct Hub {
 }
 
 impl Hub {
-    /// Abre o banco, sobe o servidor de hooks e inicia a manutenção periódica.
+    /// Opens the database, starts the hooks server and the periodic maintenance.
     pub fn start(config: Config) -> Result<Arc<Hub>> {
         std::fs::create_dir_all(config.data_dir.join("bin"))?;
         std::fs::create_dir_all(&config.bots_dir)?;
@@ -107,7 +107,7 @@ impl Hub {
 
         let mut inner = Inner::default();
         for mut agent in store.agents()? {
-            // Os processos morreram junto com o app anterior.
+            // The processes died along with the previous app.
             if agent.state != AgentState::Exited {
                 agent.state = AgentState::Exited;
                 agent.subagents = 0;
@@ -127,7 +127,7 @@ impl Hub {
             server_url: OnceLock::new(),
         });
         let url = crate::hooks_server::serve(&hub)?;
-        hub.server_url.set(url).expect("servidor iniciado uma vez");
+        hub.server_url.set(url).expect("server started once");
 
         let weak = Arc::downgrade(&hub);
         std::thread::spawn(move || {
@@ -155,14 +155,14 @@ impl Hub {
         }
     }
 
-    // ----- projetos, bots e consultas -----
+    // ----- projects, bots and queries -----
 
     pub fn add_project(&self, path: &str) -> Result<String> {
         let root = worktree::repo_root(Path::new(path))
             .map(|p| p.to_string_lossy().into_owned())
             .or_else(|_| {
                 let p = std::fs::canonicalize(path)?;
-                anyhow::ensure!(p.is_dir(), "{path} não é uma pasta");
+                anyhow::ensure!(p.is_dir(), "{path} is not a folder");
                 Ok::<_, anyhow::Error>(p.to_string_lossy().into_owned())
             })?;
         self.store.lock().unwrap().add_project(&root)?;
@@ -190,7 +190,7 @@ impl Hub {
             .agents
             .get(id)
             .cloned()
-            .with_context(|| format!("agente {id} não existe"))
+            .with_context(|| format!("agent {id} does not exist"))
     }
 
     pub fn bots(&self) -> Vec<Bot> {
@@ -217,12 +217,12 @@ impl Hub {
         }
     }
 
-    // ----- ciclo de vida -----
+    // ----- lifecycle -----
 
     pub fn create_agent(self: &Arc<Self>, req: CreateAgent) -> Result<Agent> {
         let live = self.inner.lock().unwrap().live.len();
         if live >= MAX_LIVE_AGENTS {
-            bail!("limite de {MAX_LIVE_AGENTS} agentes rodando");
+            bail!("limit of {MAX_LIVE_AGENTS} running agents reached");
         }
         let project = self.add_project(&req.project)?;
         let bot = match &req.bot {
@@ -311,7 +311,7 @@ impl Hub {
             ),
         ];
 
-        // Segura o estado até o processo entrar no mapa: os callbacks esperam.
+        // Holds the state until the process is in the map: the callbacks wait.
         let mut inner = self.inner.lock().unwrap();
         let (weak_out, out_id) = (Arc::downgrade(self), id.clone());
         let (weak_exit, exit_id) = (Arc::downgrade(self), id.clone());
@@ -358,8 +358,8 @@ impl Hub {
         Ok(agent)
     }
 
-    /// Sem nenhum hook depois de um tempo, o Claude costuma estar numa tela de
-    /// confirmação (confiar na pasta, login) que só o usuário resolve.
+    /// With no hook after a while, Claude is usually on a confirmation screen
+    /// (trust the folder, login) that only the user can get past.
     fn check_startup(self: &Arc<Self>, id: &str) {
         let hooked = self
             .inner
@@ -372,7 +372,7 @@ impl Hub {
             self.update(id, |a| {
                 if a.state == AgentState::Starting {
                     a.state = AgentState::NeedsYou;
-                    a.last_message = "Sem resposta do agente: veja o terminal".into();
+                    a.last_message = "No response from the agent: check the terminal".into();
                 }
             });
         }
@@ -391,10 +391,10 @@ impl Hub {
         }
     }
 
-    /// Tira o card do board. O worktree só sai se pedido e se estiver limpo.
+    /// Removes the card from the board. The worktree only goes if asked and clean.
     pub fn archive_agent(&self, id: &str, remove_worktree: bool, force: bool) -> Result<()> {
         let agent = self.agent(id)?;
-        // Só encerra depois que o git aceitar remover: se ele recusar, o agente segue rodando.
+        // Kill only after git agrees to remove: if it refuses, the agent keeps running.
         if remove_worktree && let Some(dir) = &agent.worktree {
             worktree::remove(Path::new(&agent.project), Path::new(dir), force)?;
         }
@@ -411,7 +411,7 @@ impl Hub {
         Ok(())
     }
 
-    /// Volta um card arquivado, já encerrado. Não recria worktree removido.
+    /// Brings back an archived card, already exited. Does not recreate a removed worktree.
     pub fn unarchive_agent(&self, id: &str) -> Result<()> {
         let mut agent = self.store.lock().unwrap().unarchive_agent(id)?;
         agent.state = AgentState::Exited;
@@ -427,7 +427,7 @@ impl Hub {
         Ok(())
     }
 
-    /// Arquivos sem commit no worktree do agente.
+    /// Uncommitted files in the agent's worktree.
     pub fn uncommitted(&self, id: &str) -> Result<Vec<String>> {
         match self.agent(id)?.worktree {
             Some(dir) => worktree::uncommitted(Path::new(&dir)),
@@ -458,7 +458,7 @@ impl Hub {
             .live
             .get(id)
             .map(|l| l.pty.clone())
-            .ok_or_else(|| anyhow!("o agente não está rodando"))
+            .ok_or_else(|| anyhow!("the agent is not running"))
     }
 
     pub fn attach(&self, id: &str, sink: Sink) -> Result<()> {
@@ -476,17 +476,17 @@ impl Hub {
         self.pty(id)?.resize(cols.max(2), rows.max(2))
     }
 
-    /// Teclas do usuário. Cobre o que os hooks não avisam.
+    /// User keystrokes. Covers what the hooks don't report.
     pub fn input(self: &Arc<Self>, id: &str, data: &str) -> Result<()> {
         self.pty(id)?.write(data.as_bytes())?;
-        // Enter, Esc ou um número no terminal respondem o diálogo por lá.
+        // Enter, Esc or a number in the terminal answers the dialog there.
         let answers = matches!(data, "\r" | "\x1b" | "\x03")
             || (data.len() == 1 && data.as_bytes()[0].is_ascii_digit());
         if answers {
             self.drop_pending(id);
         }
         let kind = self.agent(id)?.kind;
-        // Esc ou Ctrl+C interrompem o turno sem disparar o Stop.
+        // Esc or Ctrl+C interrupt the turn without firing Stop.
         if (data == "\x1b" || data == "\x03") && kind != AgentKind::Shell {
             self.update(id, |a| {
                 if matches!(a.state, AgentState::Working | AgentState::NeedsYou) {
@@ -494,7 +494,7 @@ impl Hub {
                 }
             });
         } else if data.ends_with('\r') && kind == AgentKind::Codex {
-            // O Codex só avisa o fim do turno.
+            // Codex only reports the end of a turn.
             self.update(id, |a| {
                 if a.state != AgentState::Exited {
                     a.state = AgentState::Working;
@@ -504,7 +504,7 @@ impl Hub {
         Ok(())
     }
 
-    /// O usuário saiu da tela de um agente pronto: o card vai para Ocioso.
+    /// The user left the screen of a finished agent: the card moves to Idle.
     pub fn mark_seen(self: &Arc<Self>, id: &str) {
         self.update(id, |a| {
             if a.state == AgentState::Done {
@@ -559,7 +559,7 @@ impl Hub {
             a.waiting_on = None;
         });
         self.drop_pending(id);
-        // O buffer continua disponível para reler; só a fila deixa de fazer sentido.
+        // The buffer stays available for rereading; only the queue stops making sense.
         self.inner.lock().unwrap().queues.remove(id);
     }
 
@@ -589,7 +589,7 @@ impl Hub {
         }
     }
 
-    // ----- hooks e mensagens -----
+    // ----- hooks and messages -----
 
     pub(crate) fn agent_for_token(&self, token: &str) -> Option<String> {
         let inner = self.inner.lock().unwrap();
@@ -608,7 +608,7 @@ impl Hub {
         if let Some(live) = self.inner.lock().unwrap().live.get_mut(id) {
             live.hooked = true;
         }
-        // O que aconteceu no terminal invalida perguntas ainda abertas na tela.
+        // What happened in the terminal invalidates questions still open on screen.
         match event.hook_event_name.as_str() {
             "Stop" | "UserPromptSubmit" => self.drop_pending(id),
             "PostToolUse" | "PostToolUseFailure" => {
@@ -627,10 +627,10 @@ impl Hub {
         }
     }
 
-    // ----- perguntas, instruções e pausa -----
+    // ----- questions, instructions and pause -----
 
-    /// Chamado pelo hook de permissão: espera o usuário e devolve a decisão.
-    /// `None` deixa o diálogo do terminal cuidar do pedido.
+    /// Called by the permission hook: waits for the user and returns the decision.
+    /// `None` leaves the request to the terminal dialog.
     pub fn ask(self: &Arc<Self>, id: &str, event: &HookEvent) -> Option<serde_json::Value> {
         self.handle_hook(id, event);
         let tool = event.tool_name.clone()?;
@@ -661,7 +661,7 @@ impl Hub {
         decision
     }
 
-    /// Põe no agente a pergunta mais antiga ainda aberta.
+    /// Attaches the oldest still-open question to the agent.
     fn show_question(self: &Arc<Self>, id: &str) {
         let next = self
             .inner
@@ -696,17 +696,17 @@ impl Hub {
             let list = inner
                 .pending
                 .get_mut(id)
-                .context("esta pergunta já foi respondida")?;
+                .context("this question was already answered")?;
             let at = list
                 .iter()
                 .position(|p| p.question.id == answer.question_id)
-                .context("esta pergunta já foi respondida")?;
+                .context("this question was already answered")?;
             let p = &list[at];
             let decision = question::decision(&p.question, &p.input, &answer)
-                .context("resposta inválida para esta pergunta")?;
+                .context("invalid answer for this question")?;
             p.reply
                 .send(decision)
-                .context("o agente não está mais esperando")?;
+                .context("the agent is no longer waiting")?;
             list.remove(at);
         }
         self.update(id, |a| {
@@ -718,14 +718,14 @@ impl Hub {
         Ok(())
     }
 
-    /// Texto livre para um agente, como se o usuário digitasse no terminal.
+    /// Free text for an agent, as if the user typed it in the terminal.
     pub fn instruct(self: &Arc<Self>, id: &str, text: &str) -> Result<()> {
         let text = sanitize(text.trim());
         if text.is_empty() {
-            bail!("escreva a instrução");
+            bail!("write the instruction");
         }
         let agent = self.agent(id)?;
-        // Com um diálogo aberto o texto vira resposta: colar ali confirmaria a opção marcada.
+        // With a dialog open the text becomes the answer: pasting it would confirm the selected option.
         if let Some(q) = agent.question {
             let allow = (q.kind == QuestionKind::Permission).then_some(false);
             return self.answer(
@@ -739,7 +739,7 @@ impl Hub {
             );
         }
         if agent.state == AgentState::NeedsYou {
-            bail!("há um diálogo aberto: responda no terminal");
+            bail!("there is an open dialog: answer it in the terminal");
         }
         let pty = self.pty(id)?;
         if agent.kind != AgentKind::Shell {
@@ -751,7 +751,7 @@ impl Hub {
 
     pub fn pause(self: &Arc<Self>, id: &str) -> Result<()> {
         if self.agent(id)?.kind == AgentKind::Shell {
-            bail!("um terminal não se pausa");
+            bail!("a terminal cannot be paused");
         }
         self.input(id, "\x1b")
     }
@@ -760,19 +760,19 @@ impl Hub {
 
     pub fn merge_plan(&self, id: &str) -> Result<MergePlan> {
         let a = self.agent(id)?;
-        let tree = a.worktree.context("este agente não tem worktree")?;
-        let branch = a.branch.context("este agente não tem branch")?;
+        let tree = a.worktree.context("this agent has no worktree")?;
+        let branch = a.branch.context("this agent has no branch")?;
         let base = a
             .base_branch
-            .context("a branch base deste agente é desconhecida")?;
+            .context("the base branch of this agent is unknown")?;
         merge::plan(Path::new(&a.project), Path::new(&tree), &branch, &base)
     }
 
-    /// Refaz o plano na hora e só segue se for o mesmo que o usuário confirmou.
+    /// Rebuilds the plan and only proceeds if it is the one the user confirmed.
     pub fn merge(&self, id: &str, pr: Option<u64>, head: &str, method: Method) -> Result<()> {
         let plan = self.merge_plan(id)?;
         if plan.pr != pr || plan.head != head {
-            bail!("a branch mudou desde a confirmação; confira de novo");
+            bail!("the branch changed since you confirmed; check again");
         }
         let project = self.agent(id)?.project;
         merge::execute(Path::new(&project), &plan, method)
@@ -789,20 +789,20 @@ impl Hub {
     }
 
     pub fn remove_bot(&self, name: &str) -> Result<()> {
-        let trash = self.config.bots_dir.with_file_name("bots-excluidos");
+        let trash = self.config.bots_dir.with_file_name("deleted-bots");
         bots::remove(&self.config.bots_dir, &trash, name)
     }
 
     fn persist(&self, agent: &Agent) {
         if let Err(e) = self.store.lock().unwrap().save_agent(agent) {
-            eprintln!("orpheus: não foi possível salvar o agente: {e:#}");
+            eprintln!("orpheus: could not save the agent: {e:#}");
         }
         self.emit(HubEvent::Agent {
             agent: Box::new(agent.clone()),
         });
     }
 
-    /// Aplica uma mudança; se ela terminar um turno, entrega a próxima mensagem.
+    /// Applies a change; if it ends a turn, delivers the next message.
     fn update(self: &Arc<Self>, id: &str, change: impl FnOnce(&mut Agent)) {
         let (agent, became_free) = {
             let mut inner = self.inner.lock().unwrap();
@@ -838,7 +838,7 @@ impl Hub {
             let Some(message) = inner.queues.get_mut(id).and_then(VecDeque::pop_front) else {
                 return;
             };
-            // Marca ocupado já, para uma segunda mensagem não entrar junto.
+            // Mark it busy right away, so a second message doesn't get in too.
             if let Some(a) = inner.agents.get_mut(id) {
                 a.state = AgentState::Working;
                 a.state_since = now_ms();
@@ -854,13 +854,13 @@ impl Hub {
         paste(pty, message.delivery_text(), true);
     }
 
-    /// Envia uma mensagem de um agente a outro, criando o destinatário se preciso.
+    /// Sends a message from one agent to another, creating the recipient if needed.
     pub fn send(self: &Arc<Self>, from_id: &str, req: SendRequest) -> Result<Message> {
         if req.body.trim().is_empty() {
-            bail!("a mensagem está vazia");
+            bail!("the message is empty");
         }
         if req.worktree.is_some() && req.kind != MessageKind::Handoff {
-            bail!("--worktree só vale em um handoff");
+            bail!("--worktree only applies to a handoff");
         }
         let from = self.agent(from_id)?;
         let from_name = display_name(&from);
@@ -875,13 +875,13 @@ impl Hub {
                 .iter()
                 .rev()
                 .find(|m| m.to_agent == from_id && m.kind == MessageKind::Question)
-                .context("não há pergunta para responder")?;
+                .context("there is no question to reply to")?;
             Some((q.from_agent.clone(), q.thread.clone()))
         } else if let Some(name) = to_bot {
             if req.kind == MessageKind::Handoff {
                 None
             } else {
-                // Reaproveita a conversa que este remetente já tem com o bot.
+                // Reuses the conversation this sender already has with the bot.
                 let inner = self.inner.lock().unwrap();
                 history.iter().rev().find_map(|m| {
                     let other = if m.from_agent == from_id {
@@ -897,7 +897,7 @@ impl Hub {
                 })
             }
         } else {
-            bail!("destino inválido: use bot:<nome> ou agent:<id>");
+            bail!("invalid recipient: use bot:<name> or agent:<id>");
         };
 
         let mut message = Message {
@@ -917,10 +917,12 @@ impl Hub {
             Some((to, thread)) => {
                 let target = self.agent(&to)?;
                 if target.state == AgentState::Exited {
-                    bail!("o destinatário já encerrou");
+                    bail!("the recipient has already exited");
                 }
                 if history.iter().filter(|m| m.thread == thread).count() >= MAX_THREAD_MESSAGES {
-                    bail!("a conversa passou de {MAX_THREAD_MESSAGES} mensagens; avise o usuário");
+                    bail!(
+                        "the conversation exceeded {MAX_THREAD_MESSAGES} messages; tell the user"
+                    );
                 }
                 message.thread = thread;
                 message.to_agent = to.clone();
@@ -937,11 +939,11 @@ impl Hub {
                 self.deliver_next(&to);
             }
             None => {
-                let name = to_bot.context("só dá para iniciar uma sessão nova com bot:<nome>")?;
+                let name = to_bot.context("a new session can only be started with bot:<name>")?;
                 if req.kind == MessageKind::Reply {
-                    bail!("não há conversa aberta com bot:{name}");
+                    bail!("there is no open conversation with bot:{name}");
                 }
-                // A primeira mensagem vai como prompt inicial da sessão nova.
+                // The first message goes as the initial prompt of the new session.
                 message.thread = new_thread();
                 message.to_name = format!("bot:{name}");
                 let target = self.create_agent(CreateAgent {
@@ -983,7 +985,7 @@ impl Hub {
     }
 }
 
-/// Cola o texto e dá Enter, sem travar quem chamou.
+/// Pastes the text and presses Enter, without blocking the caller.
 fn paste(pty: Arc<Pty>, text: String, bracketed: bool) {
     std::thread::spawn(move || {
         let data = if bracketed {
@@ -992,7 +994,7 @@ fn paste(pty: Arc<Pty>, text: String, bracketed: bool) {
             text
         };
         if pty.write(data.as_bytes()).is_ok() {
-            // A TUI precisa processar a colagem antes do Enter.
+            // The TUI needs to process the paste before the Enter.
             std::thread::sleep(Duration::from_millis(300));
             let _ = pty.write(b"\r");
         }
@@ -1018,11 +1020,11 @@ fn thread_between(history: &[Message], a: &str, b: &str) -> Option<String> {
 fn display_name(a: &Agent) -> String {
     match &a.bot {
         Some(bot) => format!("bot:{bot}"),
-        None => format!("agente {}", a.id.chars().take(8).collect::<String>()),
+        None => format!("agent {}", a.id.chars().take(8).collect::<String>()),
     }
 }
 
-/// Um script fixo evita depender de um segundo binário instalado.
+/// A fixed script avoids depending on a second installed binary.
 fn write_cli_script(bin: &Path, command: &[String]) -> Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let quoted: Vec<String> = command

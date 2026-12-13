@@ -1,5 +1,5 @@
-//! Ponte entre a interface e o `Hub`. Os comandos são `async` para o git e o
-//! disco não travarem a janela.
+//! Bridge between the interface and the `Hub`. The commands are `async` so git and
+//! disk don't freeze the window.
 
 use std::sync::Arc;
 
@@ -120,7 +120,7 @@ pub fn pty_detach(hub: Shared, id: String) {
     hub.detach(&id)
 }
 
-// Síncrono de propósito: as teclas precisam chegar na ordem em que saíram.
+// Synchronous on purpose: keystrokes must arrive in the order they were sent.
 #[tauri::command]
 pub fn pty_input(hub: Shared, id: String, data: String) -> Reply<()> {
     hub.input(&id, &data).map_err(text)

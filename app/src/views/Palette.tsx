@@ -20,18 +20,18 @@ export function Palette() {
   const close = () => useApp.setState({ modal: null });
 
   const actions: Item[] = [
-    { label: "Nova tarefa", hint: "Ctrl N", run: () => useApp.setState({ modal: "new" }) },
-    { label: "Responder o mais antigo", hint: "Alt N", run: () => (close(), jumpOldest()) },
-    { label: "Ir para o board", hint: "", run: () => open({ name: "board" }) },
-    { label: "Abrir bots", hint: "", run: () => open({ name: "bots" }) },
+    { label: "New task", hint: "Ctrl N", run: () => useApp.setState({ modal: "new" }) },
+    { label: "Answer the oldest", hint: "Alt N", run: () => (close(), jumpOldest()) },
+    { label: "Go to the board", hint: "", run: () => open({ name: "board" }) },
+    { label: "Open bots", hint: "", run: () => open({ name: "bots" }) },
   ]
     .filter((a) => a.label.toLowerCase().includes(query.trim().toLowerCase()))
-    .map((a) => ({ ...a, group: "Ações", dot: "" }));
+    .map((a) => ({ ...a, group: "Actions", dot: "" }));
   const found: Item[] = search(Object.values(agents), query)
     .slice(0, 8)
     .map((a) => ({
-      group: "Agentes",
-      label: a.title || "sem título",
+      group: "Agents",
+      label: a.title || "untitled",
       hint: `${a.bot ?? a.kind} · ${baseName(a.project)}`,
       dot: columnOf(a.state),
       run: () => open({ name: "agent", id: a.id }),
@@ -40,14 +40,14 @@ export function Palette() {
   const selected = Math.min(index, items.length - 1);
 
   return (
-    <Dialog label="Buscar" width={600} top={120} onClose={close}>
+    <Dialog label="Search" width={600} top={120} onClose={close}>
       <div className="row" style={{ padding: "0 16px", height: 56, borderBottom: "1px solid var(--line)", gap: 12, flex: "none" }}>
         <Search size={18} color="var(--faint)" />
         <input
-          aria-label="Buscar agentes ou ações"
+          aria-label="Search agents or actions"
           autoFocus
           style={{ flex: 1, minWidth: 0, height: 54, background: "transparent", border: 0, outline: "none", fontSize: 16 }}
-          placeholder="Buscar agente, projeto ou ação…"
+          placeholder="Search agent, project or action…"
           value={query}
           onChange={(e) => (setQuery(e.target.value), setIndex(0))}
           onKeyDown={(e) => {
@@ -71,7 +71,7 @@ export function Palette() {
             </button>
           </div>
         ))}
-        {items.length === 0 && <span className="muted" style={{ padding: "16px 14px" }}>Nada encontrado para "{query}".</span>}
+        {items.length === 0 && <span className="muted" style={{ padding: "16px 14px" }}>Nothing found for "{query}".</span>}
       </div>
     </Dialog>
   );

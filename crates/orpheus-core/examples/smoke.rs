@@ -1,5 +1,5 @@
-//! Teste manual com o Claude Code real: dois bots conversando.
-//! Uso: cargo run --example smoke -- <pasta vazia> (depois de `cargo build -p orpheus-cli`)
+//! Manual test with the real Claude Code: two bots talking.
+//! Usage: cargo run --example smoke -- <empty folder> (after `cargo build -p orpheus-cli`)
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -10,18 +10,18 @@ use orpheus_core::launch::Programs;
 use orpheus_core::{AgentState, Config, CreateAgent, Hub};
 
 fn main() -> anyhow::Result<()> {
-    let home = PathBuf::from(std::env::args().nth(1).expect("informe uma pasta"));
+    let home = PathBuf::from(std::env::args().nth(1).expect("pass a folder"));
     std::fs::create_dir_all(home.join("repo"))?;
     let home = home.canonicalize()?;
     let repo = home.join("repo");
     for (name, soul) in [
         (
             "dev",
-            "Você é um bot de teste. Siga o pedido à risca, sem explorar o repositório.",
+            "You are a test bot. Follow the request to the letter, without exploring the repository.",
         ),
         (
             "reviewer",
-            "Você é um bot de teste. Ao receber uma pergunta, responda APPROVED com o comando indicado no fim dela e encerre.",
+            "You are a test bot. When you get a question, reply APPROVED with the command shown at the end of it and stop.",
         ),
     ] {
         let dir = home.join("bots").join(name);
@@ -44,7 +44,7 @@ fn main() -> anyhow::Result<()> {
     let dev = hub.create_agent(CreateAgent {
         project: repo.to_string_lossy().into_owned(),
         bot: Some("dev".into()),
-        prompt: "Pergunte ao bot reviewer (assunto: teste, corpo: aprove) usando orpheus send e encerre o turno. Quando a resposta chegar, escreva apenas: recebi.".into(),
+        prompt: "Ask the reviewer bot (subject: test, body: approve) using orpheus send and end your turn. When the reply arrives, write only: got it.".into(),
         ..Default::default()
     })?;
 
@@ -70,7 +70,7 @@ fn main() -> anyhow::Result<()> {
             }
             if seen.insert(a.id.clone(), a.state) != Some(a.state) {
                 println!(
-                    "{:>3}s {:?} -> {:?} espera={:?} | {}",
+                    "{:>3}s {:?} -> {:?} waiting={:?} | {}",
                     start.elapsed().as_secs(),
                     a.bot,
                     a.state,
@@ -82,7 +82,7 @@ fn main() -> anyhow::Result<()> {
         let all = hub.messages()?;
         for m in &all[messages..] {
             println!(
-                "     mensagem {:?}: {} -> {}: {}",
+                "     message {:?}: {} -> {}: {}",
                 m.kind, m.from_name, m.to_name, m.body
             );
         }
@@ -103,7 +103,7 @@ fn main() -> anyhow::Result<()> {
             .unwrap_or_default();
         let tail = &screen[screen.len().saturating_sub(2500)..];
         let text = String::from_utf8_lossy(tail).replace('\x1b', "␛");
-        println!("--- tela {:?}\n{text}", a.bot);
+        println!("--- screen {:?}\n{text}", a.bot);
     }
     hub.shutdown();
     Ok(())

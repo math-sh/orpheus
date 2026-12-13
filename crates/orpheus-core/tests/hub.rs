@@ -1,4 +1,4 @@
-//! Hub de ponta a ponta com agentes falsos (um script no lugar do claude).
+//! End-to-end hub with fake agents (a script in place of claude).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -26,17 +26,17 @@ fn fixture() -> Fixture {
     std::fs::create_dir(&repo).unwrap();
     for args in [
         &["init", "-q", "-b", "main"][..],
-        &["config", "user.email", "teste@example.com"],
-        &["config", "user.name", "Teste"],
+        &["config", "user.email", "test@example.com"],
+        &["config", "user.name", "Test"],
         &["config", "commit.gpgsign", "false"],
     ] {
         worktree::git(&repo, args).unwrap();
     }
-    std::fs::write(repo.join("a.txt"), "um\n").unwrap();
+    std::fs::write(repo.join("a.txt"), "one\n").unwrap();
     worktree::git(&repo, &["add", "."]).unwrap();
     worktree::git(&repo, &["commit", "-q", "-m", "init"]).unwrap();
 
-    // O agente falso repete o que recebe.
+    // The fake agent echoes whatever it receives.
     let fake = root.join("fake-claude");
     std::fs::write(&fake, "#!/bin/sh\nstty -echo\nexec cat\n").unwrap();
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -84,7 +84,10 @@ fn terminal(hub: &Hub, id: &str) -> Arc<Mutex<Vec<u8>>> {
 fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
     let start = Instant::now();
     while !ready() {
-        assert!(start.elapsed() < Duration::from_secs(5), "esperando {what}");
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "waiting for {what}"
+        );
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -98,7 +101,7 @@ fn new_dev(f: &Fixture, tree: bool) -> orpheus_core::Agent {
         .create_agent(CreateAgent {
             project: f.repo.to_string_lossy().into_owned(),
             bot: Some("dev".into()),
-            prompt: "Corrigir o login".into(),
+            prompt: "Fix the login".into(),
             worktree: tree,
             ..Default::default()
         })
@@ -109,23 +112,23 @@ fn new_dev(f: &Fixture, tree: bool) -> orpheus_core::Agent {
 fn worktree_and_diff() {
     let f = fixture();
     let a = new_dev(&f, true);
-    assert_eq!(a.branch.as_deref(), Some("corrigir-o-login"));
+    assert_eq!(a.branch.as_deref(), Some("fix-the-login"));
     let tree = Path::new(a.worktree.as_deref().unwrap());
     assert!(tree.starts_with(f.dir.path().canonicalize().unwrap().join("worktrees")));
 
-    std::fs::write(tree.join("a.txt"), "dois\n").unwrap();
-    std::fs::write(tree.join("novo.txt"), "x\ny\n").unwrap();
+    std::fs::write(tree.join("a.txt"), "two\n").unwrap();
+    std::fs::write(tree.join("new.txt"), "x\ny\n").unwrap();
     let files = f.hub.diff_stats(&a.id).unwrap();
     assert_eq!(files.iter().map(|s| s.added).sum::<u32>(), 3);
     assert_eq!(files.iter().map(|s| s.removed).sum::<u32>(), 1);
 
-    // Com mudanças não commitadas o worktree não é removido.
+    // With uncommitted changes the worktree is not removed.
     assert!(f.hub.archive_agent(&a.id, true, false).is_err());
-    assert!(tree.join("novo.txt").exists());
+    assert!(tree.join("new.txt").exists());
 
-    // Um segundo agente com o mesmo título ganha outra branch.
+    // A second agent with the same title gets another branch.
     let b = new_dev(&f, true);
-    assert_eq!(b.branch.as_deref(), Some("corrigir-o-login-2"));
+    assert_eq!(b.branch.as_deref(), Some("fix-the-login-2"));
     f.hub.shutdown();
 }
 
@@ -165,18 +168,18 @@ fn question_and_reply_between_bots() {
     };
     f.hub.send(&reviewer.id, reply).unwrap();
 
-    // O dev ainda está trabalhando: a resposta espera o fim do turno.
+    // The dev is still working: the reply waits for the end of the turn.
     std::thread::sleep(Duration::from_millis(200));
     assert!(!contains(&dev_screen, "APPROVED"));
     f.hub.handle_hook(&dev.id, &event("Stop"));
-    wait_for("a resposta no terminal do dev", || {
+    wait_for("the reply in the dev terminal", || {
         contains(&dev_screen, "APPROVED")
     });
     let dev_now = f.hub.agent(&dev.id).unwrap();
     assert_eq!(dev_now.state, AgentState::Working);
     assert_eq!(dev_now.waiting_on, None);
 
-    // A segunda rodada reaproveita a mesma sessão do reviewer.
+    // The second round reuses the same reviewer session.
     let again = f
         .hub
         .send(
@@ -184,7 +187,7 @@ fn question_and_reply_between_bots() {
             SendRequest {
                 to: "bot:reviewer".into(),
                 kind: MessageKind::Question,
-                body: "rodada 2".into(),
+                body: "round 2".into(),
                 ..Default::default()
             },
         )
@@ -209,10 +212,10 @@ fn rejects_bad_requests() {
             },
         )
     };
-    assert!(send("bot:../x", MessageKind::Question, "oi").is_err());
-    assert!(send("bot:reviewer", MessageKind::Reply, "oi").is_err());
+    assert!(send("bot:../x", MessageKind::Question, "hi").is_err());
+    assert!(send("bot:reviewer", MessageKind::Reply, "hi").is_err());
     assert!(send("bot:reviewer", MessageKind::Question, "  ").is_err());
-    assert!(send("alguem", MessageKind::Note, "oi").is_err());
+    assert!(send("someone", MessageKind::Note, "hi").is_err());
     f.hub.shutdown();
 }
 
@@ -224,7 +227,7 @@ fn hook_server_requires_the_token() {
     let mut stream = std::net::TcpStream::connect(addr).unwrap();
     use std::io::{Read, Write};
     stream
-        .write_all(b"GET /agents HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer errado\r\n\r\n")
+        .write_all(b"GET /agents HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer wrong\r\n\r\n")
         .unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
@@ -252,7 +255,7 @@ fn permission_is_answered_through_the_hook() {
             &request("Bash", serde_json::json!({ "command": "make deploy" })),
         )
     });
-    wait_for("a pergunta", || {
+    wait_for("the question", || {
         f.hub.agent(&a.id).unwrap().question.is_some()
     });
     let now = f.hub.agent(&a.id).unwrap();
@@ -265,7 +268,7 @@ fn permission_is_answered_through_the_hook() {
         allow: Some(true),
         ..Default::default()
     };
-    assert!(f.hub.answer(&a.id, answer("outra")).is_err());
+    assert!(f.hub.answer(&a.id, answer("other")).is_err());
     f.hub.answer(&a.id, answer(&q.id)).unwrap();
     let decision = hook.join().unwrap().unwrap();
     assert_eq!(
@@ -288,7 +291,7 @@ fn answering_in_the_terminal_releases_the_hook() {
             &request("Bash", serde_json::json!({ "command": "ls" })),
         )
     });
-    wait_for("a pergunta", || {
+    wait_for("the question", || {
         f.hub.agent(&a.id).unwrap().question.is_some()
     });
     f.hub.input(&a.id, "1").unwrap();
@@ -312,24 +315,24 @@ fn local_merge_needs_a_clean_tree_and_aborts_on_conflict() {
         f.hub.merge_plan(&a.id).unwrap().blocker,
         Some(Blocker::Empty)
     );
-    std::fs::write(tree.join("b.txt"), "novo\n").unwrap();
+    std::fs::write(tree.join("b.txt"), "new\n").unwrap();
     assert_eq!(
         f.hub.merge_plan(&a.id).unwrap().blocker,
         Some(Blocker::Dirty)
     );
 
-    commit(&tree, "a.txt", "do agente\n");
-    commit(&f.repo, "a.txt", "da base\n");
+    commit(&tree, "a.txt", "from the agent\n");
+    commit(&f.repo, "a.txt", "from the base\n");
     let plan = f.hub.merge_plan(&a.id).unwrap();
     assert_eq!(plan.blocker, None);
     let err = f
         .hub
         .merge(&a.id, None, &plan.head, Method::Merge)
         .unwrap_err();
-    assert!(err.to_string().contains("conflito"), "{err}");
+    assert!(err.to_string().contains("conflict"), "{err}");
     assert_eq!(
         std::fs::read_to_string(f.repo.join("a.txt")).unwrap(),
-        "da base\n"
+        "from the base\n"
     );
     assert!(worktree::git(&f.repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_err());
     f.hub.shutdown();
@@ -343,7 +346,7 @@ fn local_merge_brings_the_branch_in() {
     let plan = f.hub.merge_plan(&a.id).unwrap();
     assert!(
         f.hub
-            .merge(&a.id, None, "outro-commit", Method::Merge)
+            .merge(&a.id, None, "other-commit", Method::Merge)
             .is_err()
     );
     f.hub
@@ -358,29 +361,29 @@ fn bots_are_created_edited_and_moved_to_trash() {
     let f = fixture();
     let spec = |name: &str| BotSpec {
         name: name.into(),
-        role: "revisa textos".into(),
+        role: "reviews texts".into(),
         agent: orpheus_core::AgentKind::Claude,
         model: Some("  ".into()),
         effort: None,
-        avatar: Some("coruja".into()),
+        avatar: Some("owl".into()),
     };
-    assert!(f.hub.save_bot(&spec("../fora"), true).is_err());
+    assert!(f.hub.save_bot(&spec("../outside"), true).is_err());
     f.hub.save_bot(&spec("lia"), true).unwrap();
     assert!(f.hub.save_bot(&spec("lia"), true).is_err());
-    f.hub.save_bot_doc("lia", "SOUL.md", "# lia\nnova").unwrap();
+    f.hub.save_bot_doc("lia", "SOUL.md", "# lia\nnew").unwrap();
     assert!(f.hub.save_bot_doc("lia", "bot.json", "{}").is_err());
     f.hub.save_bot(&spec("lia"), false).unwrap();
     let lia = f.hub.bots().into_iter().find(|b| b.name == "lia").unwrap();
     assert_eq!(
         (lia.role.as_str(), lia.soul.as_str(), lia.model),
-        ("revisa textos", "# lia\nnova", None)
+        ("reviews texts", "# lia\nnew", None)
     );
     f.hub.remove_bot("lia").unwrap();
     assert!(f.hub.bots().iter().all(|b| b.name != "lia"));
     assert!(
         f.dir
             .path()
-            .join("bots-excluidos")
+            .join("deleted-bots")
             .read_dir()
             .unwrap()
             .next()

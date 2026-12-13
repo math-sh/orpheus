@@ -1,4 +1,4 @@
-//! Mensagens entre agentes e o texto entregue no terminal do destinatário.
+//! Messages between agents and the text delivered to the recipient's terminal.
 
 use std::str::FromStr;
 
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub enum MessageKind {
     Question,
     Reply,
-    /// Passa o trabalho adiante: sempre abre uma sessão nova no destinatário.
+    /// Passes the work on: always opens a new session on the recipient.
     Handoff,
     #[default]
     Note,
@@ -34,7 +34,7 @@ impl FromStr for MessageKind {
             "reply" => Ok(Self::Reply),
             "handoff" => Ok(Self::Handoff),
             "note" => Ok(Self::Note),
-            other => Err(format!("tipo de mensagem desconhecido: {other}")),
+            other => Err(format!("unknown message type: {other}")),
         }
     }
 }
@@ -55,7 +55,7 @@ pub struct Message {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SendRequest {
-    /// `bot:<nome>` ou `agent:<id>`. Vazio numa resposta: quem perguntou por último.
+    /// `bot:<name>` or `agent:<id>`. Empty on a reply: whoever asked last.
     #[serde(default)]
     pub to: String,
     #[serde(default)]
@@ -63,7 +63,7 @@ pub struct SendRequest {
     #[serde(default)]
     pub subject: String,
     pub body: String,
-    /// Em um handoff, cria um worktree com esta branch para o destinatário.
+    /// On a handoff, creates a worktree with this branch for the recipient.
     #[serde(default)]
     pub worktree: Option<String>,
 }
@@ -71,7 +71,7 @@ pub struct SendRequest {
 impl Message {
     pub fn delivery_text(&self) -> String {
         let mut text = format!(
-            "[Orpheus] {} de {}{}\n\n{}",
+            "[Orpheus] {} from {}{}\n\n{}",
             self.kind.as_str(),
             self.from_name,
             if self.subject.is_empty() {
@@ -83,7 +83,7 @@ impl Message {
         );
         if self.kind == MessageKind::Question {
             text.push_str(&format!(
-                "\n\nResponda com: orpheus send --type reply --to agent:{} --body \"...\"",
+                "\n\nReply with: orpheus send --type reply --to agent:{} --body \"...\"",
                 self.from_agent
             ));
         }
@@ -91,8 +91,8 @@ impl Message {
     }
 }
 
-/// Tira caracteres de controle: o texto é colado no terminal de outro agente e um
-/// ESC nele poderia sair da colagem e digitar comandos.
+/// Strips control characters: the text is pasted into another agent's terminal and an
+/// ESC in it could break out of the paste and type commands.
 pub fn sanitize(text: &str) -> String {
     text.chars()
         .filter(|&c| c == '\n' || c == '\t' || !c.is_control())

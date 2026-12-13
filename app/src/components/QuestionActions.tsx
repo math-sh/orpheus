@@ -9,12 +9,12 @@ export function useAnswer(agent: Agent) {
     if (!agent.question) return;
     api
       .answer(agent.id, { ...answer, question_id: agent.question.id })
-      .then(() => toast({ text: `Resposta enviada para ${agent.bot ?? agent.kind}.` }))
-      .catch((e) => fail(e, "A resposta não foi enviada"));
+      .then(() => toast({ text: `Answer sent to ${agent.bot ?? agent.kind}.` }))
+      .catch((e) => fail(e, "The answer was not sent"));
   };
 }
 
-/** Pergunta dentro do card. Só oferece responder se o texto couber inteiro. */
+/** Question inside the card. Only offers to answer if the whole text fits. */
 export function CardQuestion({ agent, onOpen }: { agent: Agent; onOpen: () => void }) {
   const q = agent.question!;
   const answer = useAnswer(agent);
@@ -51,17 +51,17 @@ export function CardQuestion({ agent, onOpen }: { agent: Agent; onOpen: () => vo
       <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
         {q.kind === "permission" && fits && (
           <>
-            <button className="btn sm turn" onClick={() => answer({ allow: true })}>Permitir</button>
-            <button className="btn sm" onClick={() => answer({ allow: false })}>Negar</button>
+            <button className="btn sm turn" onClick={() => answer({ allow: true })}>Allow</button>
+            <button className="btn sm" onClick={() => answer({ allow: false })}>Deny</button>
           </>
         )}
-        <button className="btn sm ghost" style={{ marginLeft: "auto" }} onClick={onOpen}>Abrir</button>
+        <button className="btn sm ghost" style={{ marginLeft: "auto" }} onClick={onOpen}>Open</button>
       </div>
     </div>
   );
 }
 
-/** Pergunta na tela do agente: comando inteiro e teclas 1 a 9. */
+/** Question on the agent screen: whole command and keys 1 to 9. */
 export function AgentQuestion({ agent }: { agent: Agent }) {
   const q = agent.question!;
   const answer = useAnswer(agent);
@@ -69,8 +69,8 @@ export function AgentQuestion({ agent }: { agent: Agent }) {
     q.kind === "choice"
       ? q.options.map((label, i) => ({ label, run: () => answer({ choice: i }) }))
       : [
-          ...(q.complete ? [{ label: "Permitir", run: () => answer({ allow: true }) }] : []),
-          { label: "Negar", run: () => answer({ allow: false }) },
+          ...(q.complete ? [{ label: "Allow", run: () => answer({ allow: true }) }] : []),
+          { label: "Deny", run: () => answer({ allow: false }) },
         ];
 
   const latest = useRef(options);
@@ -78,7 +78,7 @@ export function AgentQuestion({ agent }: { agent: Agent }) {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      // Digitando (inclusive no terminal) o número é texto, não resposta.
+      // While typing (terminal included) a digit is text, not an answer.
       if (/^(INPUT|TEXTAREA)$/.test(target.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
       if (useApp.getState().modal) return;
       latest.current[Number(e.key) - 1]?.run();
@@ -91,11 +91,11 @@ export function AgentQuestion({ agent }: { agent: Agent }) {
     <div className="askbox">
       <span className="row" style={{ color: "var(--turn)", fontWeight: 600, fontSize: 13 }}>
         <span className="dot turn" />
-        {agent.bot ?? agent.kind} pergunta
+        {agent.bot ?? agent.kind} asks
       </span>
       <span style={{ fontSize: 15, lineHeight: 1.5 }}>{q.text}</span>
       {q.detail && <pre className="cmd">{q.detail}</pre>}
-      {!q.complete && <span className="err">Comando grande demais: confira e permita pelo terminal.</span>}
+      {!q.complete && <span className="err">Command too large: check it and allow it in the terminal.</span>}
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         {options.map((o, i) => (
           <button key={i} className={`btn ${i === 0 && q.kind === "permission" && q.complete ? "turn" : ""}`} onClick={o.run}>

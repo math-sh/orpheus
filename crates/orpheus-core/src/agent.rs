@@ -24,13 +24,13 @@ pub struct Agent {
     pub id: String,
     pub kind: AgentKind,
     pub bot: Option<String>,
-    /// Raiz do projeto ao qual o agente pertence.
+    /// Root of the project the agent belongs to.
     pub project: String,
-    /// Diretório em que o processo roda (o worktree, quando houver).
+    /// Directory the process runs in (the worktree, when there is one).
     pub cwd: String,
     pub branch: Option<String>,
     pub worktree: Option<String>,
-    /// Commit a partir do qual o diff é calculado.
+    /// Commit the diff is computed from.
     pub base: Option<String>,
     pub state: AgentState,
     pub title: String,
@@ -44,7 +44,7 @@ pub struct Agent {
     pub exit_code: Option<u32>,
     #[serde(default)]
     pub created_at: u64,
-    /// Branch de onde o worktree saiu; é nela que o merge local entra.
+    /// Branch the worktree was created from; local merges go into it.
     #[serde(default)]
     pub base_branch: Option<String>,
     #[serde(default)]

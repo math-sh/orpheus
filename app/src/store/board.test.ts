@@ -6,40 +6,40 @@ const agent = (id: string, state: AgentState, since: number, title = id) =>
   ({ id, state, state_since: since, title, kind: "claude", bot: null, project: "/p", branch: null }) as Agent;
 
 describe("board", () => {
-  it("separa por estado: o mais antigo primeiro só em Sua vez", () => {
+  it("groups by state: oldest first only in Your turn", () => {
     const cols = groupByColumn([
-      agent("novo", "needs_you", 20),
-      agent("antigo", "needs_you", 10),
-      agent("velho", "done", 1),
-      agent("recente", "done", 9),
+      agent("newer", "needs_you", 20),
+      agent("older", "needs_you", 10),
+      agent("stale", "done", 1),
+      agent("recent", "done", 9),
       agent("x", "exited", 1),
     ]);
-    expect(cols.turn.map((a) => a.id)).toEqual(["antigo", "novo"]);
-    expect(cols.done.map((a) => a.id)).toEqual(["recente", "velho"]);
+    expect(cols.turn.map((a) => a.id)).toEqual(["older", "newer"]);
+    expect(cols.done.map((a) => a.id)).toEqual(["recent", "stale"]);
     expect(cols.idle.map((a) => a.id)).toEqual(["x"]);
   });
 
-  it("acha quem espera há mais tempo", () => {
+  it("finds who has been waiting the longest", () => {
     expect(longestWaiting([agent("a", "done", 1)])).toBeUndefined();
     expect(longestWaiting([agent("a", "needs_you", 5), agent("b", "needs_you", 2)])?.id).toBe("b");
   });
 
-  it("busca põe quem espera na frente", () => {
-    const all = [agent("a", "done", 1, "corrigir fuso"), agent("b", "needs_you", 1, "Fuso do relatório")];
-    expect(search(all, "fuso").map((a) => a.id)).toEqual(["b", "a"]);
-    expect(search(all, "nada")).toEqual([]);
+  it("search puts the waiting ones first", () => {
+    const all = [agent("a", "done", 1, "fix timezone"), agent("b", "needs_you", 1, "Timezone in the report")];
+    expect(search(all, "timezone").map((a) => a.id)).toEqual(["b", "a"]);
+    expect(search(all, "nothing")).toEqual([]);
   });
 
-  it("aplica eventos do hub", () => {
+  it("applies hub events", () => {
     let data = reduce({ agents: {}, messages: [] }, { type: "agent", agent: agent("a", "idle", 1) });
     expect(Object.keys(data.agents)).toEqual(["a"]);
     data = reduce(data, { type: "removed", id: "a" });
     expect(data.agents).toEqual({});
   });
 
-  it("numera as linhas do diff por arquivo", () => {
+  it("numbers the diff lines per file", () => {
     const files = parsePatch(
-      "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -3,2 +3,2 @@\n igual\n-velho\n+novo\ndiff --git a/b b/b\nnew file (1 linhas)\n+um\n",
+      "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -3,2 +3,2 @@\n same\n-old\n+new\ndiff --git a/b b/b\nnew file (1 lines)\n+one\n",
     );
     expect(files.get("a.ts")!.map((l) => [l.kind, l.old, l.new])).toEqual([
       ["hunk", "", ""],
@@ -47,12 +47,12 @@ describe("board", () => {
       ["del", "4", ""],
       ["add", "", "4"],
     ]);
-    expect(files.get("b")).toEqual([{ kind: "add", old: "", new: "1", text: "+um" }]);
+    expect(files.get("b")).toEqual([{ kind: "add", old: "", new: "1", text: "+one" }]);
   });
 
-  it("formata o tempo e a branch", () => {
-    expect(elapsed(0, 59_000)).toBe("agora");
+  it("formats the time and the branch", () => {
+    expect(elapsed(0, 59_000)).toBe("now");
     expect(elapsed(0, 3_700_000)).toBe("1h");
-    expect(slugify("Corrigir a sessão!")).toBe("corrigir-a-sessao");
+    expect(slugify("Fix the session!")).toBe("fix-the-session");
   });
 });

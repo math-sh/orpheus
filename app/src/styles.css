@@ -1,6 +1,6 @@
 @import "../../design/tokens.css";
 
-/* Classes vindas do protótipo v2. */
+/* Classes from the v2 prototype. */
 *{box-sizing:border-box}
 html,body,#root{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -131,7 +131,7 @@ textarea.docedit{width:100%;height:100%;resize:none;background:#080808;border:1p
 .toasts{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;gap:10px;z-index:20;width:560px}
 .etoast{display:flex;gap:12px;align-items:flex-start;padding:14px;background:var(--s3);border:1px solid #f8717166;border-radius:12px;box-shadow:0 16px 40px #000000b0}
 
-/* Do app, fora do protótipo. */
+/* App only, not in the prototype. */
 .page{display:flex;height:100%;overflow:hidden;position:relative}
 .side{width:232px;flex:none;display:flex;flex-direction:column;gap:20px;padding:16px 12px;overflow-y:auto}
 .col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:3px}

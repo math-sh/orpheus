@@ -1,4 +1,4 @@
-//! Worktrees do git, sempre pela linha de comando.
+//! Git worktrees, always through the command line.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,7 +11,7 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
         .args(args)
         .current_dir(dir)
         .output()
-        .context("executando git")?;
+        .context("running git")?;
     if !out.status.success() {
         bail!(
             "git {}: {}",
@@ -42,7 +42,7 @@ pub fn current_branch(dir: &Path) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-/// Transforma um título em nome de branch curto.
+/// Turns a title into a short branch name.
 pub fn slug(text: &str) -> String {
     let mut out = String::new();
     for c in text.to_lowercase().chars() {
@@ -66,7 +66,7 @@ pub fn slug(text: &str) -> String {
     }
     let out = out.trim_end_matches('-');
     if out.is_empty() {
-        "tarefa".into()
+        "task".into()
     } else {
         out.into()
     }
@@ -85,10 +85,10 @@ fn branch_exists(repo: &Path, branch: &str) -> bool {
     .is_ok()
 }
 
-/// Cria um worktree numa branch nova. Se o nome já existir, numera.
+/// Creates a worktree on a new branch. If the name exists, it gets a number.
 pub fn create(repo: &Path, root: &Path, wanted: &str) -> Result<(PathBuf, String)> {
     if wanted.starts_with('-') || git(repo, &["check-ref-format", "--branch", wanted]).is_err() {
-        bail!("nome de branch inválido: {wanted}");
+        bail!("invalid branch name: {wanted}");
     }
     let repo_name = repo
         .file_name()
@@ -101,8 +101,8 @@ pub fn create(repo: &Path, root: &Path, wanted: &str) -> Result<(PathBuf, String
         n += 1;
     }
     let dir = dir_for(&branch);
-    std::fs::create_dir_all(dir.parent().context("worktree sem diretório pai")?)?;
-    let dir_str = dir.to_str().context("caminho do worktree não é UTF-8")?;
+    std::fs::create_dir_all(dir.parent().context("worktree has no parent directory")?)?;
+    let dir_str = dir.to_str().context("worktree path is not UTF-8")?;
     git(repo, &["worktree", "add", "-b", &branch, dir_str, "HEAD"])?;
     Ok((dir, branch))
 }
@@ -115,9 +115,9 @@ pub fn uncommitted(dir: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-/// Sem `force` o git recusa se houver mudanças. A branch sempre fica.
+/// Without `force` git refuses if there are changes. The branch always stays.
 pub fn remove(repo: &Path, dir: &Path, force: bool) -> Result<()> {
-    let dir = dir.to_str().context("caminho do worktree não é UTF-8")?;
+    let dir = dir.to_str().context("worktree path is not UTF-8")?;
     let mut args = vec!["worktree", "remove"];
     if force {
         args.push("--force");

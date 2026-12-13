@@ -1,4 +1,4 @@
-//! Bots: uma pasta por bot, no mesmo formato do Orca.
+//! Bots: one folder per bot, in the same format as Orca.
 
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ pub struct Bot {
     pub memory: String,
 }
 
-/// O nome vira caminho no disco, então só aceita letras, números, `-` e `_`.
+/// The name becomes a path on disk, so only letters, numbers, `-` and `_` are accepted.
 pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('-')
@@ -46,11 +46,11 @@ pub fn valid_name(name: &str) -> bool {
 
 pub fn load(root: &Path, name: &str) -> Result<Bot> {
     if !valid_name(name) {
-        bail!("nome de bot inválido: {name}");
+        bail!("invalid bot name: {name}");
     }
     let dir: PathBuf = root.join(name);
     let json = std::fs::read_to_string(dir.join("bot.json"))
-        .with_context(|| format!("bot '{name}' não encontrado em {}", root.display()))?;
+        .with_context(|| format!("bot '{name}' not found in {}", root.display()))?;
     let file: BotFile = serde_json::from_str(&json)?;
     let agent = match file.agent.as_deref() {
         Some("codex") => AgentKind::Codex,
@@ -96,20 +96,20 @@ pub struct BotSpec {
     pub avatar: Option<String>,
 }
 
-/// Cria ou atualiza o `bot.json`, preservando campos que o Orpheus não usa.
+/// Creates or updates `bot.json`, preserving fields Orpheus doesn't use.
 pub fn save(root: &Path, spec: &BotSpec, create: bool) -> Result<()> {
     if !valid_name(&spec.name) {
-        bail!("nome inválido: use letras sem acento, números, - e _");
+        bail!("invalid name: use unaccented letters, numbers, - and _");
     }
     if spec.agent == AgentKind::Shell {
-        bail!("um bot usa Claude ou Codex");
+        bail!("a bot uses Claude or Codex");
     }
     let dir = root.join(&spec.name);
     if create && dir.exists() {
-        bail!("já existe um bot chamado {}", spec.name);
+        bail!("a bot named {} already exists", spec.name);
     }
     if !create && !dir.join("bot.json").exists() {
-        bail!("bot '{}' não encontrado", spec.name);
+        bail!("bot '{}' not found", spec.name);
     }
     std::fs::create_dir_all(dir.join("memory"))?;
     let mut json: serde_json::Value = std::fs::read_to_string(dir.join("bot.json"))
@@ -132,45 +132,45 @@ pub fn save(root: &Path, spec: &BotSpec, create: bool) -> Result<()> {
     std::fs::write(dir.join("bot.json"), serde_json::to_vec_pretty(&json)?)?;
     if create {
         let soul = format!(
-            "# {}\n\n{}\n\n## Como trabalho\n\n",
+            "# {}\n\n{}\n\n## How I work\n\n",
             spec.name,
             spec.role.trim()
         );
         std::fs::write(dir.join("SOUL.md"), soul)?;
-        std::fs::write(dir.join("MEMORY.md"), "# Memória\n")?;
+        std::fs::write(dir.join("MEMORY.md"), "# Memory\n")?;
     }
     Ok(())
 }
 
 pub fn save_doc(root: &Path, name: &str, file: &str, content: &str) -> Result<()> {
     if !valid_name(name) || !["SOUL.md", "MEMORY.md"].contains(&file) {
-        bail!("arquivo de bot inválido");
+        bail!("invalid bot file");
     }
     let dir = root.join(name);
     if !dir.join("bot.json").exists() {
-        bail!("bot '{name}' não encontrado");
+        bail!("bot '{name}' not found");
     }
     std::fs::write(dir.join(file), content)?;
     Ok(())
 }
 
-/// Move a pasta para a lixeira em vez de apagar: a memória do bot é difícil de refazer.
+/// Moves the folder to the trash instead of deleting: a bot's memory is hard to rebuild.
 pub fn remove(root: &Path, trash: &Path, name: &str) -> Result<()> {
     if !valid_name(name) {
-        bail!("nome de bot inválido: {name}");
+        bail!("invalid bot name: {name}");
     }
     std::fs::create_dir_all(trash)?;
     std::fs::rename(
         root.join(name),
         trash.join(format!("{name}-{}", crate::now_ms())),
     )
-    .with_context(|| format!("excluindo o bot {name}"))
+    .with_context(|| format!("deleting bot {name}"))
 }
 
 impl Bot {
     pub fn system_prompt(&self) -> String {
         format!(
-            "{}\n\n# Memória\n{}\n\nSua pasta de memória é {}/memory.\n",
+            "{}\n\n# Memory\n{}\n\nYour memory folder is {}/memory.\n",
             self.soul.trim(),
             self.memory.trim(),
             self.dir

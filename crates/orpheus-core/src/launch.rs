@@ -1,4 +1,4 @@
-//! Monta a linha de comando de cada tipo de agente.
+//! Builds the command line for each kind of agent.
 
 use std::path::Path;
 
@@ -13,7 +13,7 @@ pub struct Launch<'a> {
     pub system_prompt: Option<&'a str>,
     pub model: Option<&'a str>,
     pub effort: Option<&'a str>,
-    /// Script que os hooks e os bots usam para falar com o Orpheus.
+    /// Script the hooks and bots use to talk to Orpheus.
     pub cli: &'a Path,
     pub data_dir: &'a Path,
 }
@@ -50,23 +50,23 @@ const HOOK_EVENTS: [&str; 10] = [
 pub const PERMISSION_TIMEOUT_SECS: u64 = 600;
 
 const MESSAGING_GUIDE: &str = "\
-# Mensagens no Orpheus
-- Perguntar a outro bot: `orpheus send --to bot:<nome> --type question --subject \"...\" --body \"...\"` e encerre o turno; a resposta te acorda.
-- Responder: use o comando que veio no fim da pergunta.
-- Passar o trabalho adiante: `orpheus send --to bot:<nome> --type handoff --worktree <branch> --subject \"...\" --body-file <arquivo>`.
-- Ver quem está rodando: `orpheus ls`.";
+# Messaging in Orpheus
+- Ask another bot: `orpheus send --to bot:<name> --type question --subject \"...\" --body \"...\"` and end your turn; the reply wakes you up.
+- Reply: use the command at the end of the question.
+- Hand the work off: `orpheus send --to bot:<name> --type handoff --worktree <branch> --subject \"...\" --body-file <file>`.
+- See who is running: `orpheus ls`.";
 
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// Configuração passada por `--settings`: os arquivos do usuário não são tocados.
+/// Settings passed through `--settings`: the user's files are not touched.
 pub fn claude_settings(cli: &Path, allow_messaging: bool) -> Value {
     let command = format!("{} hook claude", shell_quote(&cli.to_string_lossy()));
     let hooks: serde_json::Map<String, Value> = HOOK_EVENTS
         .iter()
         .map(|event| {
-            // O pedido de permissão fica esperando o usuário responder pelo Orpheus.
+            // The permission request waits for the user to answer through Orpheus.
             let timeout = if *event == "PermissionRequest" { PERMISSION_TIMEOUT_SECS } else { 5 };
             let entry = json!([{ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] }]);
             (event.to_string(), entry)
@@ -74,7 +74,7 @@ pub fn claude_settings(cli: &Path, allow_messaging: bool) -> Value {
         .collect();
     let mut settings = json!({ "hooks": hooks });
     if allow_messaging {
-        // Sem isso cada mensagem entre bots pararia num pedido de permissão.
+        // Without this every message between bots would stop on a permission request.
         settings["permissions"] =
             json!({ "allow": ["Bash(orpheus send:*)", "Bash(orpheus ls:*)"] });
     }
@@ -98,10 +98,10 @@ pub fn command(programs: &Programs, l: Launch<'_>) -> Result<(String, Vec<String
                 &path,
                 serde_json::to_vec_pretty(&claude_settings(l.cli, bot))?,
             )
-            .context("gravando as configurações do Claude")?;
+            .context("writing the Claude settings")?;
             args.push("--settings".into());
             args.push(path.to_string_lossy().into_owned());
-            // `=` impede que um valor começando com `-` vire outra opção.
+            // `=` keeps a value starting with `-` from becoming another option.
             args.extend(l.model.map(|m| format!("--model={m}")));
             args.extend(l.effort.map(|e| format!("--effort={e}")));
             if let Some(s) = system {
@@ -115,7 +115,7 @@ pub fn command(programs: &Programs, l: Launch<'_>) -> Result<(String, Vec<String
             Ok((programs.claude.clone(), args))
         }
         AgentKind::Codex => {
-            // Strings JSON são strings TOML válidas.
+            // JSON strings are valid TOML strings.
             let notify = json!([l.cli.to_string_lossy(), "hook", "codex"]);
             args.push("-c".into());
             args.push(format!("notify={notify}"));

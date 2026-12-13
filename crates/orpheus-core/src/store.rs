@@ -1,4 +1,4 @@
-//! Persistência em SQLite.
+//! SQLite persistence.
 
 use std::path::Path;
 

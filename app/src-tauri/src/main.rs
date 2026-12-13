@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent};
 use tauri_plugin_notification::NotificationExt;
 
 fn main() {
-    // O mesmo executável é a CLI que os agentes chamam: `orpheus-app cli …`.
+    // The same executable is the CLI the agents call: `orpheus-app cli …`.
     let mut args: Vec<_> = std::env::args_os().collect();
     if args.get(1).is_some_and(|a| a == "cli") {
         args.remove(1);
@@ -63,7 +63,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("erro ao iniciar o Orpheus");
+        .expect("failed to start Orpheus");
 
     app.run(|app, event| {
         if let RunEvent::Exit = event
@@ -74,7 +74,7 @@ fn main() {
     });
 }
 
-/// `ORPHEUS_HOME` isola tudo numa pasta só, para testes.
+/// `ORPHEUS_HOME` keeps everything inside a single folder, for tests.
 fn config() -> anyhow::Result<Config> {
     let home = PathBuf::from(std::env::var("HOME")?);
     let (data_dir, root) = match std::env::var_os("ORPHEUS_HOME") {
@@ -97,11 +97,11 @@ fn forward_events(app: AppHandle, hub: &Hub, tray: Option<tray::Tray>) {
         if let HubEvent::Agent { agent } = &event {
             let before = states.lock().unwrap().insert(agent.id.clone(), agent.state);
             if agent.state == AgentState::NeedsYou && before != Some(AgentState::NeedsYou) {
-                let who = agent.bot.as_deref().unwrap_or("Agente");
+                let who = agent.bot.as_deref().unwrap_or("Agent");
                 let _ = app
                     .notification()
                     .builder()
-                    .title(format!("{who} precisa de você"))
+                    .title(format!("{who} needs you"))
                     .body(&agent.title)
                     .show();
             }

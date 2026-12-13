@@ -20,9 +20,9 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
   const problem = !name
     ? ""
     : !VALID.test(name)
-      ? "Use letras sem acento, números, - e _, sem começar com -."
+      ? "Use unaccented letters, numbers, - and _, not starting with -."
       : !bot && bots.some((b) => b.name === name)
-        ? "Já existe um bot com esse nome."
+        ? "A bot with this name already exists."
         : "";
   const ready = !!name && !problem;
 
@@ -32,32 +32,32 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
     api
       .saveBot(spec, !bot)
       .then(reloadBots)
-      .then(() => (toast({ text: `Bot ${name} salvo.` }), props.onSaved(name)))
-      .catch((e) => fail(e, "O bot não foi salvo"));
+      .then(() => (toast({ text: `Bot ${name} saved.` }), props.onSaved(name)))
+      .catch((e) => fail(e, "The bot was not saved"));
   };
 
   return (
-    <Dialog label={bot ? "Configurar bot" : "Novo bot"} width={680} top={64} onClose={props.onClose} onConfirm={save}>
+    <Dialog label={bot ? "Configure bot" : "New bot"} width={680} top={64} onClose={props.onClose} onConfirm={save}>
       <div className="dhead">
         <AvatarImage name={avatar} size={48} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h2>{bot ? `Configurar ${bot.name}` : "Novo bot"}</h2>
-          <span className="muted" style={{ fontSize: 13 }}>O nome é o endereço dele: bot:{name || "nome"}</span>
+          <h2>{bot ? `Configure ${bot.name}` : "New bot"}</h2>
+          <span className="muted" style={{ fontSize: 13 }}>The name is its address: bot:{name || "name"}</span>
         </div>
         <CloseButton onClick={props.onClose} />
       </div>
       <div className="dbody" style={{ gap: 16, paddingTop: 18 }}>
         <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", gap: 12, alignItems: "start" }}>
-          <Field label="Nome">
-            <input className={`field mono ${problem ? "bad" : ""}`} value={name} placeholder="ex.: lume" readOnly={!!bot} autoFocus={!bot} onChange={(e) => setName(e.target.value)} />
+          <Field label="Name">
+            <input className={`field mono ${problem ? "bad" : ""}`} value={name} placeholder="e.g. lume" readOnly={!!bot} autoFocus={!bot} onChange={(e) => setName(e.target.value)} />
             {problem && <span className="err">{problem}</span>}
           </Field>
-          <Field label="Papel">
-            <input className="field" value={role} maxLength={80} placeholder="Em uma linha: o que este bot faz" onChange={(e) => setRole(e.target.value)} />
-            <span className="hint">Aparece na lista de bots{bot ? "" : " e abre o SOUL.md"}.</span>
+          <Field label="Role">
+            <input className="field" value={role} maxLength={80} placeholder="In one line: what this bot does" onChange={(e) => setRole(e.target.value)} />
+            <span className="hint">Shown in the bot list{bot ? "" : " and opens SOUL.md"}.</span>
           </Field>
         </div>
-        <Field label="Agente">
+        <Field label="Agent">
           <div className="row">
             {(["claude", "codex"] as const).map((a) => (
               <button key={a} className={`opt ${agent === a ? "on" : ""}`} onClick={() => setAgent(a)}>{a === "claude" ? "Claude" : "Codex"}</button>
@@ -65,13 +65,13 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
           </div>
         </Field>
         <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", gap: 12, alignItems: "start" }}>
-          <Field label="Modelo">
-            <input className="field mono" value={model} placeholder="padrão do agente" onChange={(e) => setModel(e.target.value)} />
+          <Field label="Model">
+            <input className="field mono" value={model} placeholder="agent default" onChange={(e) => setModel(e.target.value)} />
           </Field>
-          <Field label="Esforço">
+          <Field label="Effort">
             <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
               {["", ...EFFORTS[agent]].map((v) => (
-                <button key={v} className={`opt ${effort === v ? "on" : ""}`} onClick={() => setEffort(v)}>{v || "padrão"}</button>
+                <button key={v} className={`opt ${effort === v ? "on" : ""}`} onClick={() => setEffort(v)}>{v || "default"}</button>
               ))}
             </div>
           </Field>
@@ -87,10 +87,10 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
         </Field>
       </div>
       <div className="dfoot">
-        {bot && <button className="btn danger" style={{ marginRight: "auto" }} onClick={props.onDelete}>Excluir bot</button>}
-        <button className="btn ghost" onClick={props.onClose}>Cancelar</button>
+        {bot && <button className="btn danger" style={{ marginRight: "auto" }} onClick={props.onDelete}>Delete bot</button>}
+        <button className="btn ghost" onClick={props.onClose}>Cancel</button>
         <button className="btn white" disabled={!ready} onClick={save}>
-          {bot ? "Salvar" : "Criar bot"}<span className="kbd">Ctrl Enter</span>
+          {bot ? "Save" : "Create bot"}<span className="kbd">Ctrl Enter</span>
         </button>
       </div>
     </Dialog>
@@ -104,27 +104,27 @@ export function DeleteBot({ bot, onClose }: { bot: Bot; onClose: () => void }) {
     api
       .removeBot(bot.name)
       .then(reloadBots)
-      .then(() => (toast({ text: `Bot ${bot.name} excluído.` }), onClose()))
-      .catch((e) => fail(e, "O bot não foi excluído"));
+      .then(() => (toast({ text: `Bot ${bot.name} deleted.` }), onClose()))
+      .catch((e) => fail(e, "The bot was not deleted"));
   return (
-    <Dialog label="Excluir bot" width={460} top={200} onClose={onClose}>
+    <Dialog label="Delete bot" width={460} top={200} onClose={onClose}>
       <div className="dhead">
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h2>Excluir o bot {bot.name}?</h2>
-          <span className="muted" style={{ fontSize: 13 }}>A pasta vai para ~/.orpheus/bots-excluidos.</span>
+          <h2>Delete bot {bot.name}?</h2>
+          <span className="muted" style={{ fontSize: 13 }}>Its folder moves to ~/.orpheus/deleted-bots.</span>
         </div>
         <CloseButton onClick={onClose} />
       </div>
       <div className="dbody">
         <div className="files">{bot.dir}</div>
         <span className="muted" style={{ fontSize: 13 }}>
-          As tarefas, branches e worktrees criados por ele continuam no lugar.
-          {running > 0 && ` ${running} agente(s) deste bot seguem rodando até terminar.`}
+          The tasks, branches and worktrees it created stay where they are.
+          {running > 0 && ` ${running} agent(s) from this bot keep running until they finish.`}
         </span>
       </div>
       <div className="dfoot">
-        <button className="btn ghost" onClick={onClose}>Cancelar</button>
-        <button className="btn danger solid" onClick={remove}>Excluir {bot.name}</button>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn danger solid" onClick={remove}>Delete {bot.name}</button>
       </div>
     </Dialog>
   );

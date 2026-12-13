@@ -1,4 +1,4 @@
-//! Um processo num pseudo-terminal, com buffer para reabrir o terminal.
+//! A process in a pseudo-terminal, with a buffer to reopen the terminal.
 
 use std::collections::VecDeque;
 use std::io::{Read, Write};
@@ -31,7 +31,7 @@ pub struct Spawn<'a> {
     pub env: &'a [(String, String)],
 }
 
-/// Variáveis herdadas que fariam o agente achar que roda dentro de outra ferramenta.
+/// Inherited variables that would make the agent think it runs inside another tool.
 fn is_foreign_env(key: &str) -> bool {
     key.starts_with("ORCA_")
         || key.starts_with("ORPHEUS_")
@@ -53,7 +53,7 @@ impl Pty {
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .context("abrindo o pseudo-terminal")?;
+            .context("opening the pseudo-terminal")?;
 
         let mut cmd = CommandBuilder::new(spec.program);
         cmd.args(spec.args);
@@ -72,7 +72,7 @@ impl Pty {
         let mut child = pair
             .slave
             .spawn_command(cmd)
-            .with_context(|| format!("executando {}", spec.program))?;
+            .with_context(|| format!("running {}", spec.program))?;
         drop(pair.slave);
 
         let mut reader = pair.master.try_clone_reader()?;
@@ -129,7 +129,7 @@ impl Pty {
         })
     }
 
-    /// Entrega o que já saiu e passa a receber o resto, sem lacuna nem repetição.
+    /// Delivers what already came out and then receives the rest, with no gap or repeat.
     pub fn attach(&self, sink: Sink) {
         let mut out = self.output.lock().unwrap();
         let (a, b) = out.buffer.as_slices();
@@ -147,8 +147,8 @@ impl Pty {
     }
 }
 
-/// Sem terminal aberto na tela ninguém responde às consultas da TUI, e algumas
-/// (o Codex, por exemplo) travam esperando a posição do cursor.
+/// With no terminal open on screen nobody answers the TUI's queries, and some
+/// (Codex, for example) hang waiting for the cursor position.
 fn answer_queries(data: &[u8], writer: &Mutex<Box<dyn Write + Send>>) {
     let has = |q: &[u8]| data.windows(q.len()).any(|w| w == q);
     let mut reply = Vec::new();

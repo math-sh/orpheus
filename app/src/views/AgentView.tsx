@@ -34,7 +34,7 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
 
-  if (!agent) return <main className="shell"><p className="meta" style={{ padding: 20 }}>agente arquivado</p></main>;
+  if (!agent) return <main className="shell"><p className="meta" style={{ padding: 20 }}>agent archived</p></main>;
   const column = columnOf(agent.state);
   const exited = agent.state === "exited";
   const shell = agent.kind === "shell";
@@ -45,30 +45,30 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
     if (!reply.trim()) return;
     api
       .instruct(id, reply)
-      .then(() => (setReply(""), toast({ text: `Instrução enviada para ${who}.` })))
-      .catch((e) => fail(e, "A instrução não foi enviada"));
+      .then(() => (setReply(""), toast({ text: `Instruction sent to ${who}.` })))
+      .catch((e) => fail(e, "The instruction was not sent"));
   };
 
   return (
     <main className="shell">
       <header className="top">
-        <button className="btn" aria-label="Voltar ao board" style={{ width: 32, padding: 0, justifyContent: "center" }} onClick={() => open({ name: "board" })}>
+        <button className="btn" aria-label="Back to the board" style={{ width: 32, padding: 0, justifyContent: "center" }} onClick={() => open({ name: "board" })}>
           <ArrowLeft size={16} />
         </button>
         <Avatar bot={agent.bot} />
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <h1 className="ell" style={{ fontSize: 16, lineHeight: 1.3 }}>{agent.title || "sem título"}</h1>
+          <h1 className="ell" style={{ fontSize: 16, lineHeight: 1.3 }}>{agent.title || "untitled"}</h1>
           <span className="meta ell">{who} · {baseName(agent.project)}{agent.branch && ` · ${agent.branch}`}</span>
         </div>
         <span style={{ marginLeft: "auto" }} />
         <span className="row" style={{ gap: 6, height: 26, padding: "0 10px", borderRadius: 99, fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", ...CHIP[column] }}>
           <span className={`dot ${column}`} />
-          {exited ? `Encerrado (código ${agent.exit_code ?? "?"})` : `${STATE_NAMES[column]} · ${column === "turn" ? `há ${time}` : time}`}
+          {exited ? `Exited (code ${agent.exit_code ?? "?"})` : `${STATE_NAMES[column]} · ${column === "turn" && time !== "now" ? `${time} ago` : time}`}
         </span>
         {column === "working" && !shell && (
-          <button className="btn sm" onClick={() => api.pause(id).catch((e) => fail(e))}><Pause size={14} />Pausar</button>
+          <button className="btn sm" onClick={() => api.pause(id).catch((e) => fail(e))}><Pause size={14} />Pause</button>
         )}
-        {!exited && <button className="btn sm ghost" onClick={() => void api.kill(id)}>Encerrar</button>}
+        {!exited && <button className="btn sm ghost" onClick={() => void api.kill(id)}>Stop</button>}
       </header>
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
@@ -88,10 +88,10 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
           {tab === "diff" && (column === "done" || column === "idle") && agent.worktree && (agent.added > 0 || agent.removed > 0) && (
             <div className="banner" style={{ background: "var(--done-soft)" }}>
               <span className="dot done" />
-              <strong style={{ fontWeight: 600 }}>Pronto para revisão.</strong>
+              <strong style={{ fontWeight: 600 }}>Ready for review.</strong>
               <span style={{ marginLeft: "auto" }} />
-              {!exited && <button className="btn sm" onClick={() => (setTab("term"), setReply("Ajuste: "))}>Pedir ajustes</button>}
-              <button className="btn sm white" onClick={() => setMerging(true)}>Aprovar e mergear</button>
+              {!exited && <button className="btn sm" onClick={() => (setTab("term"), setReply("Adjust: "))}>Request changes</button>}
+              <button className="btn sm white" onClick={() => setMerging(true)}>Approve and merge</button>
             </div>
           )}
           {tab === "term" || shell ? <Terminal id={id} /> : <DiffView id={id} />}
@@ -103,38 +103,38 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
                 {agent.question && <AgentQuestion key={agent.question.id} agent={agent} />}
                 <form className="row" style={{ gap: 8 }} onSubmit={(e) => (e.preventDefault(), send())}>
                   <input
-                    aria-label={`Mensagem para ${who}`}
+                    aria-label={`Message to ${who}`}
                     className="field"
                     style={{ flex: 1 }}
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    placeholder={agent.question ? "Ou responda com outra instrução…" : `Mandar uma instrução para ${who}…`}
+                    placeholder={agent.question ? "Or reply with a different instruction…" : `Send an instruction to ${who}…`}
                   />
-                  <button className="btn" style={{ height: 36 }}>Enviar<span className="kbd">Enter</span></button>
+                  <button className="btn" style={{ height: 36 }}>Send<span className="kbd">Enter</span></button>
                 </form>
               </div>
             )
           )}
         </div>
-        <aside className="side-panel" aria-label="Detalhes e conversa">
+        <aside className="side-panel" aria-label="Details and conversation">
           <div style={{ padding: 16, borderBottom: "1px solid var(--line)", display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "6px 14px", fontSize: 13 }}>
-            <span className="muted">{agent.worktree ? "Worktree" : "Pasta"}</span>
+            <span className="muted">{agent.worktree ? "Worktree" : "Folder"}</span>
             <span className="mono ell" style={{ fontSize: 12 }} title={agent.cwd}>{agent.cwd}</span>
             <span className="muted">Branch</span>
-            <span className="mono ell" style={{ fontSize: 12 }}>{agent.branch ?? "sem git"}</span>
+            <span className="mono ell" style={{ fontSize: 12 }}>{agent.branch ?? "no git"}</span>
             {!shell && (
               <>
-                <span className="muted">Subagentes</span>
-                <span>{agent.subagents ? `${agent.subagents} rodando` : "nenhum"}</span>
+                <span className="muted">Subagents</span>
+                <span>{agent.subagents ? `${agent.subagents} running` : "none"}</span>
               </>
             )}
-            <span className="muted">Iniciado</span>
-            <span>{agent.created_at ? new Date(agent.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}</span>
+            <span className="muted">Started</span>
+            <span>{agent.created_at ? new Date(agent.created_at).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" }) : "—"}</span>
           </div>
           {!shell && (
             <>
               <div className="row" style={{ height: 44, padding: "0 16px", borderBottom: "1px solid var(--line)", flex: "none", fontWeight: 600 }}>
-                Conversa dos bots<span className="meta" style={{ marginLeft: "auto", fontWeight: 400 }}>{messages.length}</span>
+                Bot conversation<span className="meta" style={{ marginLeft: "auto", fontWeight: 400 }}>{messages.length}</span>
               </div>
               <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column", gap: 18, padding: 16 }}>
                 <Thread messages={messages} />
@@ -148,7 +148,7 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
   );
 }
 
-/** Rodapé de um agente encerrado: arquivar, com ou sem o worktree. */
+/** Footer of an exited agent: archive, with or without the worktree. */
 function Ended({ agent }: { agent: Agent }) {
   const { open, fail, toast } = useApp.getState();
   const [dirty, setDirty] = useState<string[]>([]);
@@ -163,30 +163,30 @@ function Ended({ agent }: { agent: Agent }) {
       .then(() => {
         open({ name: "board" });
         toast({
-          text: removeWorktree ? "Agente arquivado e worktree removido." : "Agente arquivado.",
+          text: removeWorktree ? "Agent archived and worktree removed." : "Agent archived.",
           undo: removeWorktree ? undefined : () => void api.unarchive(agent.id).catch((e) => fail(e)),
         });
       })
-      .catch((e) => fail(e, "Não foi possível arquivar"));
+      .catch((e) => fail(e, "Could not archive"));
 
   return (
     <div className="composer" style={{ flexDirection: "row", alignItems: "center" }}>
       <div style={{ marginRight: "auto", fontSize: 13 }}>
-        <span className="muted">O processo terminou. A branch e os arquivos continuam no disco.</span>{" "}
-        {dirty.length > 0 && <span className="err">{dirty.length} arquivos sem commit.</span>}
+        <span className="muted">The process has ended. The branch and files stay on disk.</span>{" "}
+        {dirty.length > 0 && <span className="err">{dirty.length} uncommitted files.</span>}
       </div>
-      <button className="btn" onClick={() => archive(false)}>Arquivar</button>
+      <button className="btn" onClick={() => archive(false)}>Archive</button>
       {agent.worktree && (
         <button className="btn danger" onClick={() => (dirty.length ? setConfirming(true) : archive(true))}>
-          Arquivar e remover worktree
+          Archive and remove worktree
         </button>
       )}
       {confirming && (
-        <Dialog label="Remover worktree" width={480} top={160} onClose={() => setConfirming(false)}>
+        <Dialog label="Remove worktree" width={480} top={160} onClose={() => setConfirming(false)}>
           <div className="dhead">
             <div style={{ flex: 1 }}>
-              <h2>Apagar as mudanças sem commit?</h2>
-              <span className="muted" style={{ fontSize: 13 }}>Não dá para desfazer. A branch continua.</span>
+              <h2>Discard the uncommitted changes?</h2>
+              <span className="muted" style={{ fontSize: 13 }}>This can't be undone. The branch stays.</span>
             </div>
             <CloseButton onClick={() => setConfirming(false)} />
           </div>
@@ -196,8 +196,8 @@ function Ended({ agent }: { agent: Agent }) {
             </div>
           </div>
           <div className="dfoot">
-            <button className="btn ghost" onClick={() => setConfirming(false)}>Cancelar</button>
-            <button className="btn danger solid" onClick={() => archive(true, true)}>Apagar e remover</button>
+            <button className="btn ghost" onClick={() => setConfirming(false)}>Cancel</button>
+            <button className="btn danger solid" onClick={() => archive(true, true)}>Discard and remove</button>
           </div>
         </Dialog>
       )}

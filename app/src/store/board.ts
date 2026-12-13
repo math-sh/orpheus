@@ -1,20 +1,20 @@
-// Regras do board sem React, para poderem ser testadas.
+// Board rules without React, so they can be tested.
 import type { Agent, AgentState, HubEvent, Message } from "../lib/ipc";
 
 export type ColumnId = "turn" | "working" | "done" | "idle";
 
 export const COLUMNS: { id: ColumnId; title: string; empty: string }[] = [
-  { id: "turn", title: "Sua vez", empty: "Ninguém esperando por você." },
-  { id: "working", title: "Trabalhando", empty: "Nenhum agente rodando." },
-  { id: "done", title: "Prontos", empty: "Nada para revisar." },
-  { id: "idle", title: "Ociosos", empty: "Ninguém parado." },
+  { id: "turn", title: "Your turn", empty: "Nobody is waiting for you." },
+  { id: "working", title: "Working", empty: "No agent running." },
+  { id: "done", title: "Done", empty: "Nothing to review." },
+  { id: "idle", title: "Idle", empty: "Nobody idle." },
 ];
 
 export const STATE_NAMES: Record<ColumnId, string> = {
-  turn: "Sua vez",
-  working: "Trabalhando",
-  done: "Pronto",
-  idle: "Ocioso",
+  turn: "Your turn",
+  working: "Working",
+  done: "Done",
+  idle: "Idle",
 };
 
 export function columnOf(state: AgentState): ColumnId {
@@ -35,7 +35,7 @@ export function groupByColumn(agents: Agent[]): Record<ColumnId, Agent[]> {
   const out: Record<ColumnId, Agent[]> = { turn: [], working: [], done: [], idle: [] };
   for (const a of agents) out[columnOf(a.state)].push(a);
   for (const [column, list] of Object.entries(out)) {
-    // Quem espera há mais tempo vem primeiro; nas outras colunas, o mais recente.
+    // The longest waiting comes first; in the other columns, the most recent.
     list.sort((a, b) => (column === "turn" ? a.state_since - b.state_since : b.state_since - a.state_since));
   }
   return out;
@@ -57,7 +57,7 @@ export function search(agents: Agent[], query: string): Agent[] {
 
 export function elapsed(since: number, now: number): string {
   const m = Math.floor(Math.max(0, now - since) / 60_000);
-  if (m < 1) return "agora";
+  if (m < 1) return "now";
   if (m < 60) return `${m}min`;
   if (m < 1440) return `${Math.floor(m / 60)}h`;
   return `${Math.floor(m / 1440)}d`;
@@ -65,7 +65,7 @@ export function elapsed(since: number, now: number): string {
 
 export const baseName = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
 
-/** O mesmo resumo que o núcleo usa para nomear a branch. */
+/** The same slug the core uses to name the branch. */
 export function slugify(title: string): string {
   return (
     title
@@ -74,7 +74,7 @@ export function slugify(title: string): string {
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40)
-      .replace(/^-+|-+$/g, "") || "tarefa"
+      .replace(/^-+|-+$/g, "") || "task"
   );
 }
 
@@ -85,7 +85,7 @@ export interface DiffLine {
   text: string;
 }
 
-/** Separa o patch por arquivo, numerando as linhas dos dois lados. */
+/** Splits the patch per file, numbering the lines on both sides. */
 export function parsePatch(patch: string): Map<string, DiffLine[]> {
   const files = new Map<string, DiffLine[]>();
   let lines: DiffLine[] = [];
@@ -105,7 +105,7 @@ export function parsePatch(patch: string): Map<string, DiffLine[]> {
       [oldNo, newNo, inHunk] = [Number(hunk[1]), Number(hunk[2]), true];
       lines.push({ kind: "hunk", old: "", new: "", text });
     } else if (text.startsWith("new file (")) {
-      // Arquivo ainda fora do git: o núcleo manda o conteúdo sem cabeçalho de trecho.
+      // File not tracked by git yet: the core sends the content without a hunk header.
       [newNo, inHunk] = [1, true];
     } else if (!inHunk || text === "") {
       continue;

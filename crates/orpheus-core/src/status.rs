@@ -1,10 +1,10 @@
-//! Máquina de estados alimentada pelos hooks dos agentes.
+//! State machine fed by the agents' hooks.
 
 use serde::{Deserialize, Serialize};
 
 use crate::agent::{Agent, AgentState};
 
-/// Subconjunto do JSON dos hooks que interessa ao Orpheus.
+/// Subset of the hooks JSON that Orpheus cares about.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct HookEvent {
     #[serde(default)]
@@ -25,7 +25,7 @@ pub struct HookEvent {
     pub last_assistant_message: Option<String>,
 }
 
-/// Ferramentas que param o agente até o usuário responder.
+/// Tools that stop the agent until the user answers.
 const ASKS_USER: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
 
 pub fn apply(agent: &mut Agent, ev: &HookEvent) {
@@ -61,11 +61,11 @@ pub fn apply(agent: &mut Agent, ev: &HookEvent) {
         "PermissionRequest" => {
             agent.state = NeedsYou;
             if let Some(t) = &ev.tool_name {
-                agent.last_message = format!("Pede permissão para usar {t}");
+                agent.last_message = format!("Asks permission to use {t}");
             }
         }
         "Notification" => {
-            // "idle_prompt" chega depois do Stop e não pede nada novo.
+            // "idle_prompt" arrives after Stop and asks for nothing new.
             let asks = matches!(
                 ev.notification_type.as_deref(),
                 Some("permission_prompt" | "elicitation_dialog")

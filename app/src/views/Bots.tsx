@@ -18,7 +18,7 @@ export function Bots({ initial }: { initial?: string }) {
   const [deleting, setDeleting] = useState<Bot>();
   const bot = bots.find((b) => b.name === selected) ?? bots[0];
 
-  // Os arquivos podem ter sido editados por fora (um bot escreve na própria memória).
+  // The files may have been edited elsewhere (a bot writes to its own memory).
   useEffect(() => {
     reloadBots().catch((e) => fail(e));
   }, [reloadBots, fail]);
@@ -29,8 +29,8 @@ export function Bots({ initial }: { initial?: string }) {
     api
       .saveBotDoc(bot.name, file, draft)
       .then(reloadBots)
-      .then(() => (setDraft(null), toast({ text: `${file} de ${bot.name} salvo.` })))
-      .catch((e) => fail(e, "O arquivo não foi salvo"));
+      .then(() => (setDraft(null), toast({ text: `${file} of ${bot.name} saved.` })))
+      .catch((e) => fail(e, "The file was not saved"));
   };
 
   const threads = new Map<string, typeof messages>();
@@ -40,17 +40,17 @@ export function Bots({ initial }: { initial?: string }) {
     <main className="shell">
       <header className="top">
         <h1>Bots</h1>
-        <span className="meta">{bots.length ? `${bots.length} criados` : ""}</span>
+        <span className="meta">{bots.length ? `${bots.length} created` : ""}</span>
         <span style={{ marginLeft: "auto" }} />
-        <button className="btn white" onClick={() => setForm("new")}><Plus size={16} />Novo bot</button>
+        <button className="btn white" onClick={() => setForm("new")}><Plus size={16} />New bot</button>
       </header>
       {!bot ? (
         <div style={{ flex: 1, display: "flex" }}>
           <div style={{ margin: "auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", maxWidth: 420 }}>
             <Filo pose="sleep" scale={6} />
-            <h2 style={{ fontSize: 20, fontWeight: 600 }}>Nenhum bot ainda</h2>
-            <p className="muted">Um bot é um agente com um papel e memória próprios, que pode conversar com os outros.</p>
-            <button className="btn white" onClick={() => setForm("new")}>Criar bot</button>
+            <h2 style={{ fontSize: 20, fontWeight: 600 }}>No bots yet</h2>
+            <p className="muted">A bot is an agent with its own role and memory, able to talk to the others.</p>
+            <button className="btn white" onClick={() => setForm("new")}>Create bot</button>
           </div>
         </div>
       ) : (
@@ -63,7 +63,7 @@ export function Bots({ initial }: { initial?: string }) {
                   <span className="mono ell" style={{ display: "block", fontWeight: 600 }}>{b.name}</span>
                   <span className="muted ell" style={{ display: "block", fontSize: 13 }}>{b.role || b.agent}</span>
                 </span>
-                <span className="meta" style={{ marginLeft: "auto" }} title="agentes rodando">
+                <span className="meta" style={{ marginLeft: "auto" }} title="running agents">
                   {Object.values(agents).filter((a) => a.bot === b.name && columnOf(a.state) !== "idle").length || ""}
                 </span>
               </button>
@@ -79,26 +79,26 @@ export function Bots({ initial }: { initial?: string }) {
               <span style={{ marginLeft: "auto" }} />
               {draft === null ? (
                 <>
-                  <button className="btn sm ghost" onClick={() => setForm("edit")}>Configurar</button>
-                  <button className="btn sm" onClick={() => setDraft(text)}>Editar</button>
+                  <button className="btn sm ghost" onClick={() => setForm("edit")}>Configure</button>
+                  <button className="btn sm" onClick={() => setDraft(text)}>Edit</button>
                 </>
               ) : (
                 <>
-                  <button className="btn sm ghost" onClick={() => setDraft(null)}>Cancelar</button>
-                  <button className="btn sm white" onClick={save}>Salvar</button>
+                  <button className="btn sm ghost" onClick={() => setDraft(null)}>Cancel</button>
+                  <button className="btn sm white" onClick={save}>Save</button>
                 </>
               )}
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "20px 24px" }}>
               {draft === null ? (
-                <pre className="doc">{text || "vazio"}</pre>
+                <pre className="doc">{text || "empty"}</pre>
               ) : (
-                <textarea aria-label={`Editar ${file}`} className="docedit" value={draft} autoFocus onChange={(e) => setDraft(e.target.value)} />
+                <textarea aria-label={`Edit ${file}`} className="docedit" value={draft} autoFocus onChange={(e) => setDraft(e.target.value)} />
               )}
             </div>
           </div>
-          <aside className="side-panel" aria-label="Conversas recentes">
-            <div className="row" style={{ height: 44, padding: "0 16px", borderBottom: "1px solid var(--line)", flex: "none", fontWeight: 600 }}>Conversas recentes</div>
+          <aside className="side-panel" aria-label="Recent conversations">
+            <div className="row" style={{ height: 44, padding: "0 16px", borderBottom: "1px solid var(--line)", flex: "none", fontWeight: 600 }}>Recent conversations</div>
             <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column", gap: 8, padding: 12 }}>
               {[...threads.values()]
                 .filter((t) => t.some((m) => m.from_name === `bot:${bot.name}` || m.to_name === `bot:${bot.name}`))
@@ -110,13 +110,13 @@ export function Bots({ initial }: { initial?: string }) {
                     <article key={last.thread} className="card" style={{ padding: 12 }}>
                       <span className="meta">{[...new Set(t.map((m) => m.from_name.replace("bot:", "")))].join(" · ")}</span>
                       <button className="stretch" style={{ fontSize: 14 }} disabled={!target} onClick={() => target && open({ name: "agent", id: target })}>
-                        {t[0].subject || "conversa"}
+                        {t[0].subject || "conversation"}
                       </button>
                       <span className="clamp muted" style={{ fontSize: 13 }}>{last.body}</span>
                     </article>
                   );
                 })}
-              {threads.size === 0 && <span className="meta">nenhuma conversa</span>}
+              {threads.size === 0 && <span className="meta">no conversations</span>}
             </div>
           </aside>
         </div>

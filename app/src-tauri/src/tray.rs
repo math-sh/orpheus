@@ -1,4 +1,4 @@
-//! Ícone na barra: a corda da lira acende e o menu lista quem espera.
+//! Tray icon: the lyre string lights up and the menu lists who is waiting.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -34,11 +34,11 @@ fn menu(app: &AppHandle, waiting: &BTreeMap<String, String>) -> tauri::Result<Me
     menu.append(&MenuItem::with_id(
         app,
         "show",
-        "Abrir o Orpheus",
+        "Open Orpheus",
         true,
         None::<&str>,
     )?)?;
-    menu.append(&MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)?;
     Ok(menu)
 }
 
@@ -68,8 +68,8 @@ fn build(app: &AppHandle) -> tauri::Result<TrayIcon> {
         .build(app)
 }
 
-/// Sem suporte a bandeja no sistema o app continua normalmente. A biblioteca é
-/// carregada em tempo de execução e entra em pânico quando falta.
+/// Without tray support in the system the app keeps running. The library is
+/// loaded at runtime and panics when it is missing.
 pub fn create(app: &AppHandle) -> Option<Tray> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build(app))) {
         Ok(Ok(icon)) => Some(Tray {
@@ -77,11 +77,11 @@ pub fn create(app: &AppHandle) -> Option<Tray> {
             waiting: Mutex::default(),
         }),
         Ok(Err(e)) => {
-            eprintln!("orpheus: sem ícone na bandeja: {e}");
+            eprintln!("orpheus: no tray icon: {e}");
             None
         }
         Err(_) => {
-            eprintln!("orpheus: sem ícone na bandeja (biblioteca ausente)");
+            eprintln!("orpheus: no tray icon (library missing)");
             None
         }
     }
@@ -94,7 +94,7 @@ impl Tray {
             let before = waiting.clone();
             match event {
                 HubEvent::Agent { agent } if agent.state == AgentState::NeedsYou => {
-                    let who = agent.bot.as_deref().unwrap_or("agente");
+                    let who = agent.bot.as_deref().unwrap_or("agent");
                     waiting.insert(agent.id.clone(), format!("{who}: {}", agent.title));
                 }
                 HubEvent::Agent { agent } => {
@@ -117,7 +117,7 @@ impl Tray {
         let _ = self.icon.set_title((count > 0).then(|| count.to_string()));
         let _ = self.icon.set_tooltip(Some(match count {
             0 => "Orpheus".to_string(),
-            n => format!("Orpheus: sua vez ({n})"),
+            n => format!("Orpheus: your turn ({n})"),
         }));
         if let Ok(menu) = menu(app, &waiting) {
             let _ = self.icon.set_menu(Some(menu));

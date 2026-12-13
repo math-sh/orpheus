@@ -6,7 +6,7 @@ import { useApp } from "../store/app";
 import { baseName, columnOf } from "../store/board";
 import { Logo } from "./Sprite";
 
-/** Escolhe uma pasta e a registra como projeto. */
+/** Picks a folder and registers it as a project. */
 export async function addProject(): Promise<string | null> {
   const path = await pickFolder({ directory: true });
   if (!path) return null;
@@ -15,7 +15,7 @@ export async function addProject(): Promise<string | null> {
     useApp.setState({ projects: await api.projects() });
     return root;
   } catch (e) {
-    useApp.getState().fail(e, "Não foi possível adicionar o projeto");
+    useApp.getState().fail(e, "Could not add the project");
     return null;
   }
 }
@@ -32,18 +32,18 @@ export function Sidebar() {
   const working = count("working");
 
   return (
-    <nav aria-label="Navegação" className="side">
+    <nav aria-label="Navigation" className="side">
       <div className="row" style={{ gap: 10, padding: "0 6px", height: 36, flex: "none" }}>
         <Logo waiting={turns > 0} />
         <span style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-.03em" }}>orpheus</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <button className="btn white" style={{ justifyContent: "space-between", width: "100%" }} onClick={() => useApp.setState({ modal: "new" })}>
-          <span className="row"><Plus size={16} />Nova tarefa</span>
+          <span className="row"><Plus size={16} />New task</span>
           <span className="kbd">Ctrl N</span>
         </button>
         <button className="btn" style={{ justifyContent: "space-between", width: "100%", color: "var(--muted)" }} onClick={() => useApp.setState({ modal: "palette" })}>
-          <span className="row"><Search size={16} />Buscar</span>
+          <span className="row"><Search size={16} />Search</span>
           <span className="kbd">Ctrl K</span>
         </button>
       </div>
@@ -52,14 +52,14 @@ export function Sidebar() {
           <Columns3 size={16} />Board<span className="n">{agents.length}</span>
         </button>
         <button className="nav" style={{ color: "var(--text)" }} onClick={jumpOldest}>
-          <span className="dot turn" style={{ margin: "0 4px" }} />Sua vez<span className="n turn">{turns}</span>
+          <span className="dot turn" style={{ margin: "0 4px" }} />Your turn<span className="n turn">{turns}</span>
         </button>
         <button className={`nav ${view === "bots" ? "on" : ""}`} onClick={() => open({ name: "bots" })}>
           <Bot size={16} />Bots<span className="n">{bots}</span>
         </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span className="grp">Projetos</span>
+        <span className="grp">Projects</span>
         {projects.map((p) => (
           <button
             key={p}
@@ -74,12 +74,12 @@ export function Sidebar() {
           </button>
         ))}
         <button className="nav" style={{ color: "var(--faint)" }} onClick={() => void addProject()}>
-          <Plus size={16} />Adicionar projeto
+          <Plus size={16} />Add project
         </button>
       </div>
       <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, border: "1px solid var(--line)", background: "var(--s1)" }}>
         <span className={`dot ${working > 0 ? "working" : "idle"}`} />
-        <span className="muted" style={{ fontSize: 13 }}>{working} trabalhando agora</span>
+        <span className="muted" style={{ fontSize: 13 }}>{working} working now</span>
       </div>
     </nav>
   );

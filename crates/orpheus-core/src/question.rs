@@ -1,9 +1,9 @@
-//! Perguntas que um agente faz e que dá para responder sem abrir o terminal.
+//! Questions an agent asks that can be answered without opening the terminal.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// Acima disso o detalhe é cortado e a interface não oferece "Permitir".
+/// Above this the detail is cut and the interface doesn't offer "Allow".
 const MAX_DETAIL: usize = 20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,14 +15,14 @@ pub enum QuestionKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Question {
-    /// Impede que uma resposta atinja um pedido diferente do que o usuário viu.
+    /// Keeps an answer from landing on a request other than the one the user saw.
     pub id: String,
     pub kind: QuestionKind,
     pub text: String,
-    /// O comando ou arquivo, inteiro.
+    /// The whole command or file.
     pub detail: String,
     pub options: Vec<String>,
-    /// `false` quando o detalhe precisou ser cortado.
+    /// `false` when the detail had to be cut.
     pub complete: bool,
 }
 
@@ -33,13 +33,13 @@ pub struct Answer {
     pub allow: Option<bool>,
     #[serde(default)]
     pub choice: Option<usize>,
-    /// Texto livre: motivo da recusa, ou uma resposta fora das opções.
+    /// Free text: reason for denying, or an answer outside the options.
     #[serde(default)]
     pub message: Option<String>,
 }
 
-/// Monta a pergunta a partir de um `PermissionRequest`. `None` quando só o
-/// terminal sabe responder (várias perguntas de uma vez ou múltipla escolha).
+/// Builds the question from a `PermissionRequest`. `None` when only the
+/// terminal knows how to answer (several questions at once or multiple choice).
 pub fn from_request(id: String, tool: &str, input: &Value) -> Option<Question> {
     if tool == "AskUserQuestion" {
         let list = input["questions"].as_array()?;
@@ -64,7 +64,7 @@ pub fn from_request(id: String, tool: &str, input: &Value) -> Option<Question> {
             complete: true,
         });
     }
-    // Aprovar um plano mostra um diálogo próprio, com mais de duas saídas.
+    // Approving a plan shows its own dialog, with more than two outcomes.
     if tool == "ExitPlanMode" {
         return None;
     }
@@ -76,14 +76,14 @@ pub fn from_request(id: String, tool: &str, input: &Value) -> Option<Question> {
     Some(Question {
         id,
         kind: QuestionKind::Permission,
-        text: format!("Posso usar {tool}?"),
+        text: format!("Can I use {tool}?"),
         detail: detail.chars().take(MAX_DETAIL).collect(),
         options: Vec::new(),
         complete,
     })
 }
 
-/// A decisão que o hook devolve ao Claude.
+/// The decision the hook returns to Claude.
 pub fn decision(question: &Question, input: &Value, answer: &Answer) -> Option<Value> {
     let decision = match question.kind {
         QuestionKind::Permission => match answer.allow? {
@@ -91,7 +91,7 @@ pub fn decision(question: &Question, input: &Value, answer: &Answer) -> Option<V
             true => return None,
             false => json!({
                 "behavior": "deny",
-                "message": answer.message.clone().unwrap_or_else(|| "O usuário negou.".into()),
+                "message": answer.message.clone().unwrap_or_else(|| "The user denied it.".into()),
             }),
         },
         QuestionKind::Choice => {
@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn permission_shows_the_whole_command() {
-        let input = json!({ "command": "rm -rf build && make", "description": "limpa" });
+        let input = json!({ "command": "rm -rf build && make", "description": "clean" });
         let q = from_request("q".into(), "Bash", &input).unwrap();
         assert_eq!(q.detail, "rm -rf build && make");
         let out = decision(&q, &input, &answer(Some(true), None)).unwrap();
@@ -143,11 +143,11 @@ mod tests {
 
     #[test]
     fn choice_fills_the_answers() {
-        let input = json!({ "questions": [{ "question": "Cor?", "options": [{ "label": "azul" }, { "label": "verde" }] }] });
+        let input = json!({ "questions": [{ "question": "Color?", "options": [{ "label": "blue" }, { "label": "green" }] }] });
         let q = from_request("q".into(), "AskUserQuestion", &input).unwrap();
         let out = decision(&q, &input, &answer(None, Some(1))).unwrap();
         let updated = &out["hookSpecificOutput"]["decision"]["updatedInput"];
-        assert_eq!(updated["answers"]["Cor?"], "verde");
+        assert_eq!(updated["answers"]["Color?"], "green");
         assert!(decision(&q, &input, &answer(None, Some(5))).is_none());
     }
 }

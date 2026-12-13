@@ -1,4 +1,4 @@
-//! Diferença entre o commit base e o que está no disco agora.
+//! Difference between the base commit and what is on disk now.
 
 use std::path::Path;
 
@@ -51,7 +51,7 @@ pub fn stats(dir: &Path, base: &str) -> Result<Vec<FileStat>> {
             let path = parts.next()?;
             Some(FileStat {
                 path: path.to_string(),
-                // Arquivos binários aparecem como "-".
+                // Binary files show up as "-".
                 added: added.parse().unwrap_or(0),
                 removed: removed.parse().unwrap_or(0),
                 untracked: false,
@@ -78,7 +78,7 @@ pub fn patch(dir: &Path, base: &str) -> Result<String> {
         }
         let lines = count_lines(&dir.join(&path));
         text.push_str(&format!(
-            "diff --git a/{path} b/{path}\nnew file ({lines} linhas)\n"
+            "diff --git a/{path} b/{path}\nnew file ({lines} lines)\n"
         ));
         if lines > 0
             && let Ok(content) = std::fs::read_to_string(dir.join(&path))
@@ -96,7 +96,7 @@ pub fn patch(dir: &Path, base: &str) -> Result<String> {
             cut -= 1;
         }
         text.truncate(cut);
-        text.push_str("\n… diff cortado (maior que 1 MiB)\n");
+        text.push_str("\n… diff truncated (larger than 1 MiB)\n");
     }
     Ok(text)
 }

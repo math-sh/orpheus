@@ -7,7 +7,7 @@ import { type AgentKind, api } from "../lib/ipc";
 import { useApp } from "../store/app";
 import { baseName, slugify } from "../store/board";
 
-/** O texto sobrevive se o diálogo fechar ou a criação falhar. */
+/** The text survives if the dialog closes or creation fails. */
 let draft = "";
 
 const KINDS: [AgentKind, string][] = [["claude", "Claude"], ["codex", "Codex"], ["shell", "Terminal"]];
@@ -46,28 +46,28 @@ export function NewTask() {
       else {
         useApp.setState({ modal: null, filter: null });
         open({ name: "board" });
-        toast({ text: `Tarefa criada. ${bot ?? who} começou${agent.branch ? ` em ${agent.branch}` : ""}.` });
+        toast({ text: `Task created. ${bot ?? who} started${agent.branch ? ` on ${agent.branch}` : ""}.` });
       }
     } catch (e) {
-      useApp.getState().fail(e, "A tarefa não foi criada");
+      useApp.getState().fail(e, "The task was not created");
       setBusy(false);
     }
   };
 
   return (
-    <Dialog label="Nova tarefa" width={640} onClose={close} onConfirm={create}>
+    <Dialog label="New task" width={640} onClose={close} onConfirm={create}>
       <div className="row" style={{ padding: "16px 20px 0" }}>
-        <span style={{ fontWeight: 600 }}>Nova tarefa</span>
+        <span style={{ fontWeight: 600 }}>New task</span>
         <span style={{ marginLeft: "auto" }} />
         <CloseButton onClick={close} />
       </div>
       {!shell && (
         <textarea
-          aria-label="Descreva a tarefa"
+          aria-label="Describe the task"
           className="prompt"
           rows={5}
           autoFocus
-          placeholder="O que você quer que seja feito? A primeira linha vira o título do card."
+          placeholder="What do you want done? The first line becomes the card title."
           value={prompt}
           onChange={(e) => {
             draft = e.target.value;
@@ -76,17 +76,17 @@ export function NewTask() {
           }}
         />
       )}
-      {missing && <span className="err" style={{ padding: "0 22px", fontSize: 13 }}>Escreva o que precisa ser feito para criar a tarefa.</span>}
+      {missing && <span className="err" style={{ padding: "0 22px", fontSize: 13 }}>Write what needs to be done to create the task.</span>}
       <div style={{ padding: "12px 20px 16px", display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid var(--line)", marginTop: shell ? 12 : 0 }}>
-        <Row label="Projeto">
+        <Row label="Project">
           {projects.map((p) => (
             <button key={p} title={p} className={`opt ${project === p ? "on" : ""}`} aria-pressed={project === p} onClick={() => setProject(p)}>
               <span className="pmark">{baseName(p)[0]?.toUpperCase()}</span>{baseName(p)}
             </button>
           ))}
-          <button className="opt" onClick={async () => setProject((await addProject()) ?? project)}><Plus size={14} />Adicionar</button>
+          <button className="opt" onClick={async () => setProject((await addProject()) ?? project)}><Plus size={14} />Add</button>
         </Row>
-        <Row label="Quem executa">
+        <Row label="Run by">
           {KINDS.map(([kind, label]) => (
             <button key={kind} className={`opt ${who === kind ? "on" : ""}`} aria-pressed={who === kind} onClick={() => setWho(kind)}>{label}</button>
           ))}
@@ -96,18 +96,18 @@ export function NewTask() {
             </button>
           ))}
         </Row>
-        <Row label="Isolamento">
+        <Row label="Isolation">
           <button className={`opt ${worktree ? "on" : ""}`} role="switch" aria-checked={worktree} onClick={() => setWorktree(!worktree)}>
-            <span className="sw" aria-hidden />Worktree separado
+            <span className="sw" aria-hidden />Separate worktree
           </button>
-          <span className="meta ell">{worktree ? `branch ${slugify(title || (shell ? "terminal" : ""))}` : "roda direto na branch atual"}</span>
+          <span className="meta ell">{worktree ? `branch ${slugify(title || (shell ? "terminal" : ""))}` : "runs directly on the current branch"}</span>
         </Row>
       </div>
       <div className="row" style={{ padding: "12px 20px", borderTop: "1px solid var(--line)", background: "var(--s2)" }}>
-        <span className="meta ell">{!project ? "Escolha um projeto." : shell ? "Um terminal na pasta da tarefa." : `Você será avisado quando ${bot ?? who} precisar de você.`}</span>
+        <span className="meta ell">{!project ? "Choose a project." : shell ? "A terminal in the task folder." : `You will be notified when ${bot ?? who} needs you.`}</span>
         <span style={{ marginLeft: "auto" }} />
         <button className="btn white" disabled={!project || busy} onClick={create}>
-          {busy ? "Criando…" : "Criar tarefa"}<span className="kbd">Ctrl Enter</span>
+          {busy ? "Creating…" : "Create task"}<span className="kbd">Ctrl Enter</span>
         </button>
       </div>
     </Dialog>

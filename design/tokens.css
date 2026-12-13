@@ -1,4 +1,4 @@
-/* Orpheus v2 — quase tudo preto e cinza. O âmbar (--turn) só significa "sua vez". */
+/* Orpheus v2 — almost everything black and gray. Amber (--turn) only means "your turn". */
 :root {
   color-scheme: dark;
 
@@ -24,6 +24,6 @@
   --del-soft: #f8717117;
 
   --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
-  /* IBM Plex Mono cobre o box-drawing que o JetBrains Mono do pacote não traz. */
+  /* IBM Plex Mono covers the box-drawing glyphs the packaged JetBrains Mono lacks. */
   --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
 }

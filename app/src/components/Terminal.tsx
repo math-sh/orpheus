@@ -11,7 +11,7 @@ export function Terminal({ id }: { id: string }) {
   useEffect(() => {
     let dispose = () => {};
     let cancelled = false;
-    // O xterm mede a célula na abertura: as fontes precisam estar carregadas.
+    // xterm measures the cell on open: the fonts must be loaded.
     const fonts = Promise.all([
       document.fonts.load('13px "JetBrains Mono"', "a"),
       document.fonts.load('13px "IBM Plex Mono"', "─▌"),
@@ -38,8 +38,8 @@ export function Terminal({ id }: { id: string }) {
     term.open(box.current!);
     fit.fit();
 
-    // O buffer reproduzido contém consultas antigas do terminal; as respostas do
-    // xterm a elas não podem voltar para o processo.
+    // The replayed buffer contains old terminal queries; xterm's replies
+    // to them must not go back to the process.
     let replaying = true;
     let first = true;
     let closed = false;
@@ -59,11 +59,11 @@ export function Terminal({ id }: { id: string }) {
           term.write(data);
         }
       })
-      // Muda o tamanho e volta para a TUI redesenhar a tela inteira.
+      // Resize and back again so the TUI redraws the whole screen.
       .then(() => api.resize(id, term.cols, term.rows - 1))
       .then(() => api.resize(id, term.cols, term.rows))
       .then(() => term.focus())
-      .catch(() => term.write("\r\n\x1b[2magente encerrado\x1b[0m\r\n"));
+      .catch(() => term.write("\r\n\x1b[2magent exited\x1b[0m\r\n"));
 
     const observer = new ResizeObserver(() => {
       fit.fit();

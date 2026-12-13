@@ -12,9 +12,9 @@ export function AgentCard({ agent, now }: { agent: Agent; now: number }) {
   const time = elapsed(agent.state_since, now);
   const message =
     agent.state === "exited"
-      ? `Encerrado (código ${agent.exit_code ?? "?"}).`
+      ? `Exited (code ${agent.exit_code ?? "?"}).`
       : agent.waiting_on
-        ? `Aguardando ${agent.waiting_on}.`
+        ? `Waiting for ${agent.waiting_on}.`
         : agent.last_message;
 
   return (
@@ -28,10 +28,10 @@ export function AgentCard({ agent, now }: { agent: Agent; now: number }) {
           <span className="meta ell" style={{ display: "block" }}>{baseName(agent.project)}</span>
         </span>
         <span className={`meta ${column === "turn" ? "tm-turn" : ""}`} style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
-          {column === "turn" ? `há ${time}` : time}
+          {column === "turn" && time !== "now" ? `${time} ago` : time}
         </span>
       </div>
-      <button className="stretch clamp" onClick={show}>{agent.title || "sem título"}</button>
+      <button className="stretch clamp" onClick={show}>{agent.title || "untitled"}</button>
       {agent.question ? (
         <CardQuestion agent={agent} onOpen={show} />
       ) : (
@@ -40,13 +40,13 @@ export function AgentCard({ agent, now }: { agent: Agent; now: number }) {
       {column === "done" && agent.worktree && (
         <div className="lift row">
           <button className="btn sm" onClick={() => open({ name: "agent", id: agent.id, tab: "diff" })}>
-            Revisar diff
+            Review diff
           </button>
         </div>
       )}
       <div className="row meta" style={{ paddingTop: 8, borderTop: "1px solid var(--line)" }}>
         <GitBranch size={12} aria-hidden />
-        <span className="ell">{agent.branch ?? "sem git"}</span>
+        <span className="ell">{agent.branch ?? "no git"}</span>
         {(agent.added > 0 || agent.removed > 0) && (
           <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
             <span style={{ color: "var(--done)" }}>+{agent.added}</span>{" "}

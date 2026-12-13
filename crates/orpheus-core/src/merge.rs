@@ -1,4 +1,4 @@
-//! "Aprovar e mergear": pelo PR aberto quando há um, senão localmente na base.
+//! "Approve and merge": through the open PR if there is one, otherwise locally into the base.
 
 use std::path::Path;
 use std::process::Command;
@@ -12,15 +12,15 @@ use crate::worktree::{current_branch, git};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Blocker {
-    /// Há mudanças sem commit no worktree do agente.
+    /// There are uncommitted changes in the agent's worktree.
     Dirty,
-    /// A branch tem commits que o PR ainda não viu.
+    /// The branch has commits the PR hasn't seen yet.
     Unpushed,
-    /// A branch base não está ativa na pasta do projeto.
+    /// The base branch is not checked out in the project folder.
     NotOnBase,
-    /// A pasta do projeto tem mudanças sem commit.
+    /// The project folder has uncommitted changes.
     BaseDirty,
-    /// Não há nenhum commit novo.
+    /// There are no new commits.
     Empty,
 }
 
@@ -85,7 +85,7 @@ fn is_dirty(dir: &Path, untracked: &str) -> Result<bool> {
 pub fn plan(repo: &Path, tree: &Path, branch: &str, base: &str) -> Result<MergePlan> {
     let head = git(tree, &["rev-parse", "HEAD"])?.trim().to_string();
     if current_branch(tree).as_deref() != Some(branch) {
-        bail!("o worktree não está mais na branch {branch}");
+        bail!("the worktree is no longer on branch {branch}");
     }
     let range = format!("refs/heads/{base}..refs/heads/{branch}");
     let commits = git(repo, &["rev-list", "--count", &range])?
@@ -122,7 +122,7 @@ pub fn plan(repo: &Path, tree: &Path, branch: &str, base: &str) -> Result<MergeP
 
 pub fn execute(repo: &Path, plan: &MergePlan, method: Method) -> Result<()> {
     if let Some(blocker) = plan.blocker {
-        bail!("não dá para mergear agora: {blocker:?}");
+        bail!("cannot merge now: {blocker:?}");
     }
     if let Some(number) = plan.pr {
         let flag = match method {
@@ -142,7 +142,7 @@ pub fn execute(repo: &Path, plan: &MergePlan, method: Method) -> Result<()> {
             .env("GH_PROMPT_DISABLED", "1")
             .current_dir(repo)
             .output()
-            .context("executando gh")?;
+            .context("running gh")?;
         if !out.status.success() {
             bail!(
                 "gh pr merge: {}",
@@ -156,7 +156,7 @@ pub fn execute(repo: &Path, plan: &MergePlan, method: Method) -> Result<()> {
         if conflict {
             git(repo, &["merge", "--abort"])?;
             bail!(
-                "conflito: o merge foi abortado e {} ficou como estava",
+                "conflict: the merge was aborted and {} was left as it was",
                 plan.base
             );
         }

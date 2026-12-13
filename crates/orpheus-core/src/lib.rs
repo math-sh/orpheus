@@ -1,4 +1,4 @@
-//! Núcleo do Orpheus: tudo que não é interface.
+//! Orpheus core: everything that is not interface.
 
 pub mod agent;
 pub mod bots;

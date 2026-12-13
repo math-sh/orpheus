@@ -1,5 +1,5 @@
-//! Teste manual com o Claude Code real: o Orpheus responde uma pergunta e um
-//! pedido de permissão. Uso: cargo run --example smoke_question -- <pasta vazia>
+//! Manual test with the real Claude Code: Orpheus answers a question and a
+//! permission request. Usage: cargo run --example smoke_question -- <empty folder>
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -10,7 +10,7 @@ use orpheus_core::question::Answer;
 use orpheus_core::{AgentState, Config, CreateAgent, Hub};
 
 fn main() -> anyhow::Result<()> {
-    let home = PathBuf::from(std::env::args().nth(1).expect("informe uma pasta"));
+    let home = PathBuf::from(std::env::args().nth(1).expect("pass a folder"));
     std::fs::create_dir_all(home.join("repo"))?;
     let home = home.canonicalize()?;
     let claude = home.join("claude-manual");
@@ -36,7 +36,7 @@ fn main() -> anyhow::Result<()> {
     })?;
     let agent = hub.create_agent(CreateAgent {
         project: home.join("repo").to_string_lossy().into_owned(),
-        prompt: "Primeiro use AskUserQuestion para perguntar qual cor eu prefiro (azul ou verde). Depois execute o comando bash `echo COR > cor.txt` trocando COR pela resposta. Por fim responda apenas FEITO.".into(),
+        prompt: "First use AskUserQuestion to ask which color I prefer (blue or green). Then run the bash command `echo COLOR > color.txt`, replacing COLOR with the answer. Finally reply only DONE.".into(),
         ..Default::default()
     })?;
     let start = Instant::now();
@@ -55,7 +55,7 @@ fn main() -> anyhow::Result<()> {
         if let Some(q) = a.question {
             std::thread::sleep(Duration::from_secs(2));
             println!(
-                "     pergunta {:?}: {} | {} | {:?}",
+                "     question {:?}: {} | {} | {:?}",
                 q.kind, q.text, q.detail, q.options
             );
             let answer = Answer {
@@ -64,7 +64,7 @@ fn main() -> anyhow::Result<()> {
                 choice: (!q.options.is_empty()).then_some(1),
                 message: None,
             };
-            println!("     respondido: {:?}", hub.answer(&agent.id, answer));
+            println!("     answered: {:?}", hub.answer(&agent.id, answer));
         }
         if a.state == AgentState::Done {
             break;
@@ -72,8 +72,8 @@ fn main() -> anyhow::Result<()> {
         std::thread::sleep(Duration::from_millis(300));
     }
     println!(
-        "cor.txt = {:?}",
-        std::fs::read_to_string(home.join("repo/cor.txt"))
+        "color.txt = {:?}",
+        std::fs::read_to_string(home.join("repo/color.txt"))
     );
     hub.shutdown();
     Ok(())

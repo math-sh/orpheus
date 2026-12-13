@@ -1,6 +1,6 @@
-import party from "../../../design/sprites/filo-festa.svg";
-import sing from "../../../design/sprites/filo-cantando.svg";
-import sleep from "../../../design/sprites/filo-dormindo.svg";
+import party from "../../../design/sprites/filo-party.svg";
+import sing from "../../../design/sprites/filo-singing.svg";
+import sleep from "../../../design/sprites/filo-sleeping.svg";
 import idle from "../../../design/sprites/filo.svg";
 import logo from "../../../design/sprites/logo.svg";
 import lit from "../../../design/sprites/logo-lit.svg";
@@ -13,17 +13,17 @@ const files = import.meta.glob<string>("../../../design/sprites/avatars/*.svg", 
 const AVATARS = Object.fromEntries(
   Object.entries(files).map(([path, url]) => [path.split("/").pop()!.replace(".svg", ""), url]),
 );
-/** Galeria para escolher o avatar de um bot; "agente" é o dos agentes sem bot. */
-export const GALLERY = Object.keys(AVATARS).filter((n) => n !== "agente").sort();
+/** Gallery to pick a bot's avatar; "agent" is for agents without a bot. */
+export const GALLERY = Object.keys(AVATARS).filter((n) => n !== "agent").sort();
 
 export function AvatarImage({ name, size = 32 }: { name: string; size?: 16 | 32 | 48 | 64 }) {
-  return <img alt="" className="px" width={size} height={size} src={AVATARS[name] ?? AVATARS.agente} />;
+  return <img alt="" className="px" width={size} height={size} src={AVATARS[name] ?? AVATARS.agent} />;
 }
 
-/** O avatar escolhido no bot; sem escolha, um fixo tirado do nome. */
+/** The avatar chosen for the bot; without one, a fixed pick derived from the name. */
 export function useAvatarName(bot: string | null | undefined): string {
   const chosen = useApp((s) => s.bots.find((b) => b.name === bot)?.avatar);
-  if (!bot) return "agente";
+  if (!bot) return "agent";
   if (chosen && chosen in AVATARS) return chosen;
   const hash = [...bot].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   return GALLERY[hash % GALLERY.length];

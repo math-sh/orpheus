@@ -20,8 +20,8 @@ export function Board() {
   const shown = all.filter((a) => !filter || a.project === filter);
   const columns = groupByColumn(shown);
   const summary = all.length
-    ? `${shown.length} agentes · ${columns.turn.length} esperando você`
-    : "nenhum agente ainda";
+    ? `${shown.length} ${shown.length === 1 ? "agent" : "agents"} · ${columns.turn.length} waiting for you`
+    : "no agents yet";
 
   return (
     <main className="shell">
@@ -32,13 +32,13 @@ export function Board() {
           <button className="btn sm" onClick={() => useApp.setState({ filter: null })}>
             <span className="pmark">{baseName(filter)[0]?.toUpperCase()}</span>
             {baseName(filter)}
-            <X size={14} aria-label="limpar filtro" />
+            <X size={14} aria-label="clear filter" />
           </button>
         )}
         <span style={{ marginLeft: "auto" }} />
         {columns.turn.length > 0 && (
           <button className="btn turn" onClick={jumpOldest}>
-            Responder o mais antigo<span className="kbd">Alt N</span>
+            Answer the oldest<span className="kbd">Alt N</span>
           </button>
         )}
       </header>
@@ -58,9 +58,9 @@ export function Board() {
                 {all.length === 0 && col.id === "working" ? (
                   <>
                     <Filo pose="sleep" scale={3} />
-                    <span>Nada rodando ainda. Descreva uma tarefa e um agente começa numa branch só dele.</span>
+                    <span>Nothing running yet. Describe a task and an agent starts on its own branch.</span>
                     <button className="btn white sm" onClick={() => useApp.setState({ modal: "new" })}>
-                      Criar a primeira tarefa<span className="kbd">Ctrl N</span>
+                      Create the first task<span className="kbd">Ctrl N</span>
                     </button>
                   </>
                 ) : (

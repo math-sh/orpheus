@@ -17,9 +17,9 @@ export default function App() {
 
   useEffect(() => {
     const { apply, refresh, fail, open } = useApp.getState();
-    // Ouve antes de carregar, para nenhum evento se perder no meio.
+    // Listen before loading, so no event gets lost in between.
     const listening = Promise.all([api.onEvent(apply), api.onTrayOpen((id) => open({ name: "agent", id }))]);
-    void listening.then(refresh).catch((e) => fail(e, "O Orpheus não carregou"));
+    void listening.then(refresh).catch((e) => fail(e, "Orpheus did not load"));
     return () => void listening.then((stops) => stops.forEach((stop) => stop()));
   }, []);
 
@@ -32,7 +32,7 @@ export default function App() {
       else if (e.altKey && key === "n") jumpOldest();
       else if (e.altKey && key === "b") open({ name: "board" });
       else if (e.key === "Escape" && !modal && view.name === "agent") {
-        // No terminal e nos campos o Esc é deles.
+        // In the terminal and in fields, Esc is theirs.
         if (/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) return;
         if (document.querySelector(".scrim")) return;
         open({ name: "board" });
@@ -40,7 +40,7 @@ export default function App() {
       e.preventDefault();
       e.stopPropagation();
     };
-    // Captura, para o atalho valer mesmo com o terminal focado.
+    // Capture phase, so the shortcut works even with the terminal focused.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);

@@ -1,4 +1,4 @@
-//! A CLI `orpheus`, usada pelos hooks e pelos bots de dentro de um agente.
+//! The `orpheus` CLI, used by the hooks and by bots from inside an agent.
 
 use std::ffi::OsString;
 use std::io::Read;
@@ -12,7 +12,7 @@ use orpheus_core::messages::{MessageKind, SendRequest};
 use serde_json::{Value, json};
 
 #[derive(Parser)]
-#[command(name = "orpheus", about = "Fala com o Orpheus de dentro de um agente")]
+#[command(name = "orpheus", about = "Talks to Orpheus from inside an agent")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -20,18 +20,18 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Repassa um hook do agente (uso interno).
+    /// Forwards an agent hook (internal use).
     Hook {
         source: String,
-        /// O Codex manda o JSON como argumento; o Claude, pela entrada padrão.
+        /// Codex sends the JSON as an argument; Claude, through stdin.
         payload: Option<String>,
     },
-    /// Envia uma mensagem a outro agente ou bot.
+    /// Sends a message to another agent or bot.
     Send {
-        /// bot:<nome> ou agent:<id>
+        /// bot:<name> or agent:<id>
         #[arg(long, default_value = "")]
         to: String,
-        /// question, reply, handoff ou note
+        /// question, reply, handoff or note
         #[arg(long = "type", default_value = "note")]
         kind: MessageKind,
         #[arg(long, default_value = "")]
@@ -40,11 +40,11 @@ enum Command {
         body: Option<String>,
         #[arg(long)]
         body_file: Option<PathBuf>,
-        /// Em um handoff, cria um worktree com esta branch.
+        /// On a handoff, creates a worktree with this branch.
         #[arg(long)]
         worktree: Option<String>,
     },
-    /// Lista os agentes.
+    /// Lists the agents.
     Ls {
         #[arg(long)]
         json: bool,
@@ -60,7 +60,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         }
     };
     match cli.command {
-        // Um hook nunca pode atrapalhar o agente: sem saída e sempre sucesso.
+        // A hook must never get in the agent's way: no output and always success.
         Command::Hook { source, payload } => {
             if let Err(e) = hook(&source, payload) {
                 eprintln!("orpheus hook: {e:#}");
@@ -89,10 +89,9 @@ fn execute(command: Command) -> Result<()> {
         } => {
             let body = match (body, body_file) {
                 (Some(b), _) => b,
-                (None, Some(f)) => {
-                    std::fs::read_to_string(&f).with_context(|| format!("lendo {}", f.display()))?
-                }
-                (None, None) => bail!("informe --body ou --body-file"),
+                (None, Some(f)) => std::fs::read_to_string(&f)
+                    .with_context(|| format!("reading {}", f.display()))?,
+                (None, None) => bail!("pass --body or --body-file"),
             };
             let request = SendRequest {
                 to,
@@ -103,7 +102,7 @@ fn execute(command: Command) -> Result<()> {
             };
             let sent = call("/send", Some(serde_json::to_value(request)?))?;
             println!(
-                "enviado para {} (agent:{})",
+                "sent to {} (agent:{})",
                 sent["to_name"].as_str().unwrap_or("?"),
                 sent["to_agent"].as_str().unwrap_or("?")
             );
@@ -127,12 +126,12 @@ fn execute(command: Command) -> Result<()> {
                 );
             }
         }
-        Command::Hook { .. } => unreachable!("tratado em run"),
+        Command::Hook { .. } => unreachable!("handled in run"),
     }
     Ok(())
 }
 
-/// Os campos de um hook podem carregar arquivos inteiros; só o necessário segue.
+/// Hook fields may carry whole files; only what is needed goes on.
 fn trim_hook(source: &str, raw: &str) -> Result<Value> {
     let v: Value = serde_json::from_str(raw)?;
     let cut = |v: &Value| v.as_str().map(|s| s.chars().take(500).collect::<String>());
@@ -156,7 +155,7 @@ fn trim_hook(source: &str, raw: &str) -> Result<Value> {
 }
 
 fn hook(source: &str, payload: Option<String>) -> Result<()> {
-    // Fora do Orpheus (uma sessão comum do Codex, por exemplo) não há o que fazer.
+    // Outside Orpheus (a regular Codex session, for example) there is nothing to do.
     if std::env::var_os("ORPHEUS_HOOK_URL").is_none() {
         return Ok(());
     }
@@ -172,7 +171,7 @@ fn hook(source: &str, payload: Option<String>) -> Result<()> {
     };
     let event = trim_hook(source, &raw)?;
     if event["hook_event_name"] == "PermissionRequest" {
-        // A única saída que um hook daqui produz: a decisão do usuário.
+        // The only output a hook produces here: the user's decision.
         let wait = Duration::from_secs(PERMISSION_TIMEOUT_SECS - 10);
         let decision = call_within("/ask", Some(event), wait)?;
         if decision.get("hookSpecificOutput").is_some() {
@@ -190,7 +189,7 @@ fn call(path: &str, body: Option<Value>) -> Result<Value> {
 
 fn call_within(path: &str, body: Option<Value>, wait: Duration) -> Result<Value> {
     let url = std::env::var("ORPHEUS_HOOK_URL")
-        .context("este comando só funciona dentro de um agente do Orpheus")?;
+        .context("this command only works inside an Orpheus agent")?;
     let auth = format!("Bearer {}", std::env::var("ORPHEUS_TOKEN")?);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(wait))
@@ -213,7 +212,7 @@ fn call_within(path: &str, body: Option<Value>, wait: Duration) -> Result<Value>
             "{}",
             value["error"]
                 .as_str()
-                .unwrap_or("o Orpheus recusou o pedido")
+                .unwrap_or("Orpheus refused the request")
         );
     }
     Ok(value)

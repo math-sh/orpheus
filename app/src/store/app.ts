@@ -8,7 +8,7 @@ export type Modal = "new" | "palette" | null;
 export interface Toast {
   id: number;
   text: string;
-  /** Erros têm detalhe e não somem sozinhos. */
+  /** Errors carry details and don't go away on their own. */
   detail?: string;
   error?: boolean;
   undo?: () => void;
@@ -47,7 +47,7 @@ export const useApp = create<AppState>((set, get) => ({
   apply: (event) => set((s) => reduce(s, event)),
   open: (view) => {
     const current = get().view;
-    // Sair de um agente pronto conta como "já vi".
+    // Leaving a finished agent counts as "seen".
     if (current.name === "agent" && !(view.name === "agent" && view.id === current.id)) {
       void api.markSeen(current.id);
     }
@@ -56,7 +56,7 @@ export const useApp = create<AppState>((set, get) => ({
   jumpOldest: () => {
     const next = longestWaiting(Object.values(get().agents));
     if (next) get().open({ name: "agent", id: next.id });
-    else get().toast({ text: "Ninguém esperando por você agora." });
+    else get().toast({ text: "Nobody is waiting for you right now." });
   },
   refresh: async () => {
     const [agents, messages, projects, bots] = await Promise.all([
@@ -70,10 +70,10 @@ export const useApp = create<AppState>((set, get) => ({
   reloadBots: async () => set({ bots: await api.bots() }),
   toast: (toast) => {
     const id = nextToast++;
-    // Erros empilham; o aviso comum substitui o anterior.
+    // Errors stack up; a regular notice replaces the previous one.
     set((s) => ({ toasts: [...s.toasts.filter((t) => t.error), { ...toast, id }] }));
     if (!toast.error) setTimeout(() => get().dismiss(id), 6000);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  fail: (error, title = "Algo deu errado") => get().toast({ text: title, detail: String(error), error: true }),
+  fail: (error, title = "Something went wrong") => get().toast({ text: title, detail: String(error), error: true }),
 }));

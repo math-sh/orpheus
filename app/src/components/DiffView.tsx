@@ -16,14 +16,14 @@ export function DiffView({ id }: { id: string }) {
     let stale = false;
     Promise.all([api.diffStats(id), api.diffPatch(id)])
       .then(([files, patch]) => !stale && setDiff({ files, patch }))
-      .catch((e) => fail(e, "Não foi possível ler o diff"));
+      .catch((e) => fail(e, "Could not read the diff"));
     return () => {
       stale = true;
     };
   }, [id, stamp, fail]);
 
-  if (!diff) return <p className="meta" style={{ padding: 16, flex: 1 }}>carregando…</p>;
-  if (diff.files.length === 0) return <p className="meta" style={{ padding: 16, flex: 1 }}>nenhuma mudança</p>;
+  if (!diff) return <p className="meta" style={{ padding: 16, flex: 1 }}>loading…</p>;
+  if (diff.files.length === 0) return <p className="meta" style={{ padding: 16, flex: 1 }}>no changes</p>;
   const file = diff.files.find((f) => f.path === selected) ?? diff.files[0];
 
   return (

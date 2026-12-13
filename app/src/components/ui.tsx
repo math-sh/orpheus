@@ -7,7 +7,7 @@ import { Avatar, Filo } from "./Sprite";
 
 export const Dot = ({ column }: { column: ColumnId }) => <span className={`dot ${column}`} />;
 
-/** Diálogo sobre a tela. Esc fecha; Ctrl+Enter confirma. */
+/** Dialog over the screen. Esc closes; Ctrl+Enter confirms. */
 export function Dialog(props: {
   label: string;
   width: number;
@@ -47,7 +47,7 @@ export function Dialog(props: {
 export function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="btn sm ghost" onClick={onClick}>
-      Fechar<span className="kbd">Esc</span>
+      Close<span className="kbd">Esc</span>
     </button>
   );
 }
@@ -65,10 +65,10 @@ export function Toasts() {
           <span>{info.text}</span>
           {info.undo && (
             <button className="btn sm" onClick={() => (info.undo!(), dismiss(info.id))}>
-              Desfazer
+              Undo
             </button>
           )}
-          <button className="btn sm ghost" aria-label="Fechar aviso" onClick={() => dismiss(info.id)}>
+          <button className="btn sm ghost" aria-label="Dismiss notice" onClick={() => dismiss(info.id)}>
             <X size={14} />
           </button>
         </div>
@@ -85,10 +85,10 @@ export function Toasts() {
                   style={{ marginTop: 10 }}
                   onClick={() => void navigator.clipboard.writeText(t.detail ?? "")}
                 >
-                  Copiar detalhes
+                  Copy details
                 </button>
               </div>
-              <button className="btn sm ghost" aria-label="Fechar aviso" onClick={() => dismiss(t.id)}>
+              <button className="btn sm ghost" aria-label="Dismiss notice" onClick={() => dismiss(t.id)}>
                 <X size={14} />
               </button>
             </div>
@@ -107,7 +107,7 @@ export function Thread({ messages }: { messages: Message[] }) {
     return (
       <div className="empty" style={{ border: 0 }}>
         <Filo pose="idle" scale={2} />
-        <span>Nenhuma conversa ainda.</span>
+        <span>No conversations yet.</span>
       </div>
     );
   }
@@ -120,7 +120,7 @@ export function Thread({ messages }: { messages: Message[] }) {
             <span className="row meta" style={{ gap: 6 }}>
               <span style={{ color: "var(--text)", fontWeight: 500 }}>{short(m.from_name)}</span>→ {short(m.to_name)}
               <span style={{ marginLeft: "auto" }}>
-                {new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                {new Date(m.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
               </span>
             </span>
             <span className="muted clamp3" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
