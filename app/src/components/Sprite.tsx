@@ -1,0 +1,44 @@
+import party from "../../../design/sprites/filo-festa.svg";
+import sing from "../../../design/sprites/filo-cantando.svg";
+import sleep from "../../../design/sprites/filo-dormindo.svg";
+import idle from "../../../design/sprites/filo.svg";
+import logo from "../../../design/sprites/logo.svg";
+import lit from "../../../design/sprites/logo-lit.svg";
+import { useApp } from "../store/app";
+
+const files = import.meta.glob<string>("../../../design/sprites/avatars/*.svg", {
+  eager: true,
+  import: "default",
+});
+const AVATARS = Object.fromEntries(
+  Object.entries(files).map(([path, url]) => [path.split("/").pop()!.replace(".svg", ""), url]),
+);
+/** Galeria para escolher o avatar de um bot; "agente" é o dos agentes sem bot. */
+export const GALLERY = Object.keys(AVATARS).filter((n) => n !== "agente").sort();
+
+export function AvatarImage({ name, size = 32 }: { name: string; size?: 16 | 32 | 48 | 64 }) {
+  return <img alt="" className="px" width={size} height={size} src={AVATARS[name] ?? AVATARS.agente} />;
+}
+
+/** O avatar escolhido no bot; sem escolha, um fixo tirado do nome. */
+export function useAvatarName(bot: string | null | undefined): string {
+  const chosen = useApp((s) => s.bots.find((b) => b.name === bot)?.avatar);
+  if (!bot) return "agente";
+  if (chosen && chosen in AVATARS) return chosen;
+  const hash = [...bot].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return GALLERY[hash % GALLERY.length];
+}
+
+export function Avatar({ bot, size }: { bot: string | null | undefined; size?: 16 | 32 | 48 | 64 }) {
+  return <AvatarImage name={useAvatarName(bot)} size={size} />;
+}
+
+export const Logo = ({ waiting }: { waiting: boolean }) => (
+  <img alt="Orpheus" className="px" width={30} height={32} src={waiting ? lit : logo} />
+);
+
+const FILO = { idle, sing, sleep, party };
+
+export function Filo({ pose, scale }: { pose: keyof typeof FILO; scale: 1 | 2 | 3 | 6 }) {
+  return <img alt="" className="px" width={23 * scale} height={21 * scale} src={FILO[pose]} />;
+}

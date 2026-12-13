@@ -1,0 +1,150 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export type AgentKind = "claude" | "codex" | "shell";
+export type AgentState = "starting" | "needs_you" | "working" | "done" | "idle" | "exited";
+
+export interface Agent {
+  id: string;
+  kind: AgentKind;
+  bot: string | null;
+  project: string;
+  cwd: string;
+  branch: string | null;
+  worktree: string | null;
+  state: AgentState;
+  title: string;
+  last_message: string;
+  state_since: number;
+  subagents: number;
+  added: number;
+  removed: number;
+  waiting_on: string | null;
+  exit_code: number | null;
+  created_at: number;
+  base_branch: string | null;
+  question: Question | null;
+}
+
+export interface Question {
+  id: string;
+  kind: "permission" | "choice";
+  text: string;
+  detail: string;
+  options: string[];
+  complete: boolean;
+}
+
+export interface Answer {
+  question_id: string;
+  allow?: boolean;
+  choice?: number;
+  message?: string;
+}
+
+export type MergeMethod = "merge" | "squash" | "rebase";
+
+export interface MergePlan {
+  branch: string;
+  base: string;
+  pr: number | null;
+  pr_url: string | null;
+  head: string;
+  commits: number;
+  blocker: "dirty" | "unpushed" | "not_on_base" | "base_dirty" | "empty" | null;
+}
+
+export interface BotSpec {
+  name: string;
+  role: string;
+  agent: "claude" | "codex";
+  model: string | null;
+  effort: string | null;
+  avatar: string | null;
+}
+
+export interface Message {
+  id: number;
+  thread: string;
+  from_agent: string;
+  from_name: string;
+  to_agent: string;
+  to_name: string;
+  kind: "question" | "reply" | "handoff" | "note";
+  subject: string;
+  body: string;
+  created_at: number;
+}
+
+export interface Bot {
+  name: string;
+  agent: AgentKind;
+  avatar: string | null;
+  model: string | null;
+  effort: string | null;
+  role: string;
+  dir: string;
+  soul: string;
+  memory: string;
+}
+
+export interface FileStat {
+  path: string;
+  added: number;
+  removed: number;
+  untracked: boolean;
+}
+
+export interface CreateAgent {
+  project: string;
+  kind?: AgentKind;
+  bot?: string;
+  prompt: string;
+  worktree: boolean;
+  branch?: string;
+}
+
+export type HubEvent =
+  | { type: "agent"; agent: Agent }
+  | { type: "removed"; id: string }
+  | { type: "message"; message: Message };
+
+export const api = {
+  projects: () => invoke<string[]>("list_projects"),
+  addProject: (path: string) => invoke<string>("add_project", { path }),
+  agents: () => invoke<Agent[]>("list_agents"),
+  createAgent: (request: CreateAgent) => invoke<Agent>("create_agent", { request }),
+  kill: (id: string) => invoke<void>("kill_agent", { id }),
+  archive: (id: string, removeWorktree: boolean, force = false) =>
+    invoke<void>("archive_agent", { id, removeWorktree, force }),
+  unarchive: (id: string) => invoke<void>("unarchive_agent", { id }),
+  uncommitted: (id: string) => invoke<string[]>("uncommitted", { id }),
+  answer: (id: string, answer: Answer) => invoke<void>("answer", { id, answer }),
+  instruct: (id: string, message: string) => invoke<void>("instruct", { id, message }),
+  pause: (id: string) => invoke<void>("pause", { id }),
+  mergePlan: (id: string) => invoke<MergePlan>("merge_plan", { id }),
+  merge: (id: string, pr: number | null, head: string, method: MergeMethod) =>
+    invoke<void>("merge", { id, pr, head, method }),
+  saveBot: (spec: BotSpec, create: boolean) => invoke<void>("save_bot", { spec, create }),
+  saveBotDoc: (name: string, file: "SOUL.md" | "MEMORY.md", content: string) =>
+    invoke<void>("save_bot_doc", { name, file, content }),
+  removeBot: (name: string) => invoke<void>("remove_bot", { name }),
+  onTrayOpen: (handler: (id: string) => void) =>
+    listen<string>("tray://open", (e) => handler(e.payload)),
+  markSeen: (id: string) => invoke<void>("mark_seen", { id }),
+  attach: (id: string, onData: (data: Uint8Array) => void) => {
+    const output = new Channel<ArrayBuffer | number[]>();
+    output.onmessage = (data) => onData(new Uint8Array(data));
+    return invoke<void>("pty_attach", { id, output });
+  },
+  detach: (id: string) => invoke<void>("pty_detach", { id }),
+  input: (id: string, data: string) => invoke<void>("pty_input", { id, data }),
+  resize: (id: string, cols: number, rows: number) =>
+    invoke<void>("pty_resize", { id, cols, rows }),
+  diffStats: (id: string) => invoke<FileStat[]>("diff_stats", { id }),
+  diffPatch: (id: string) => invoke<string>("diff_patch", { id }),
+  bots: () => invoke<Bot[]>("list_bots"),
+  messages: () => invoke<Message[]>("list_messages"),
+  onEvent: (handler: (event: HubEvent) => void) =>
+    listen<HubEvent>("hub://event", (e) => handler(e.payload)),
+};

@@ -1,0 +1,166 @@
+//! Um processo num pseudo-terminal, com buffer para reabrir o terminal.
+
+use std::collections::VecDeque;
+use std::io::{Read, Write};
+use std::sync::{Arc, Mutex};
+
+use anyhow::{Context, Result};
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+
+const BUFFER_LIMIT: usize = 512 * 1024;
+
+pub type Sink = Box<dyn Fn(&[u8]) + Send>;
+
+#[derive(Default)]
+struct Output {
+    buffer: VecDeque<u8>,
+    sink: Option<Sink>,
+}
+
+pub struct Pty {
+    master: Mutex<Box<dyn MasterPty + Send>>,
+    writer: Arc<Mutex<Box<dyn Write + Send>>>,
+    killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    output: Arc<Mutex<Output>>,
+}
+
+pub struct Spawn<'a> {
+    pub program: &'a str,
+    pub args: &'a [String],
+    pub cwd: &'a str,
+    pub env: &'a [(String, String)],
+}
+
+/// Variáveis herdadas que fariam o agente achar que roda dentro de outra ferramenta.
+fn is_foreign_env(key: &str) -> bool {
+    key.starts_with("ORCA_")
+        || key.starts_with("ORPHEUS_")
+        || key == "CLAUDECODE"
+        || key == "CLAUDE_CODE_ENTRYPOINT"
+        || key == "CLAUDE_CODE_SESSION_ID"
+}
+
+impl Pty {
+    pub fn spawn(
+        spec: Spawn<'_>,
+        on_output: impl Fn() + Send + 'static,
+        on_exit: impl FnOnce(u32) + Send + 'static,
+    ) -> Result<Arc<Pty>> {
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: 32,
+                cols: 110,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .context("abrindo o pseudo-terminal")?;
+
+        let mut cmd = CommandBuilder::new(spec.program);
+        cmd.args(spec.args);
+        cmd.cwd(spec.cwd);
+        for (key, _) in std::env::vars() {
+            if is_foreign_env(&key) {
+                cmd.env_remove(key);
+            }
+        }
+        cmd.env("TERM", "xterm-256color");
+        cmd.env("COLORTERM", "truecolor");
+        for (k, v) in spec.env {
+            cmd.env(k, v);
+        }
+
+        let mut child = pair
+            .slave
+            .spawn_command(cmd)
+            .with_context(|| format!("executando {}", spec.program))?;
+        drop(pair.slave);
+
+        let mut reader = pair.master.try_clone_reader()?;
+        let writer = Arc::new(Mutex::new(pair.master.take_writer()?));
+        let output = Arc::new(Mutex::new(Output::default()));
+        let pty = Arc::new(Pty {
+            killer: Mutex::new(child.clone_killer()),
+            master: Mutex::new(pair.master),
+            writer: writer.clone(),
+            output: output.clone(),
+        });
+
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            loop {
+                let n = match reader.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let data = &chunk[..n];
+                {
+                    let mut out = output.lock().unwrap();
+                    out.buffer.extend(data);
+                    let excess = out.buffer.len().saturating_sub(BUFFER_LIMIT);
+                    out.buffer.drain(..excess);
+                    match &out.sink {
+                        Some(sink) => sink(data),
+                        None => answer_queries(data, &writer),
+                    }
+                }
+                on_output();
+            }
+        });
+        std::thread::spawn(move || {
+            let code = child.wait().map_or(1, |s| s.exit_code());
+            on_exit(code);
+        });
+        Ok(pty)
+    }
+
+    pub fn write(&self, data: &[u8]) -> Result<()> {
+        let mut w = self.writer.lock().unwrap();
+        w.write_all(data)?;
+        w.flush()?;
+        Ok(())
+    }
+
+    pub fn resize(&self, cols: u16, rows: u16) -> Result<()> {
+        self.master.lock().unwrap().resize(PtySize {
+            rows,
+            cols,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+    }
+
+    /// Entrega o que já saiu e passa a receber o resto, sem lacuna nem repetição.
+    pub fn attach(&self, sink: Sink) {
+        let mut out = self.output.lock().unwrap();
+        let (a, b) = out.buffer.as_slices();
+        let snapshot = [a, b].concat();
+        sink(&snapshot);
+        out.sink = Some(sink);
+    }
+
+    pub fn detach(&self) {
+        self.output.lock().unwrap().sink = None;
+    }
+
+    pub fn kill(&self) {
+        let _ = self.killer.lock().unwrap().kill();
+    }
+}
+
+/// Sem terminal aberto na tela ninguém responde às consultas da TUI, e algumas
+/// (o Codex, por exemplo) travam esperando a posição do cursor.
+fn answer_queries(data: &[u8], writer: &Mutex<Box<dyn Write + Send>>) {
+    let has = |q: &[u8]| data.windows(q.len()).any(|w| w == q);
+    let mut reply = Vec::new();
+    if has(b"\x1b[6n") {
+        reply.extend_from_slice(b"\x1b[1;1R");
+    }
+    if has(b"\x1b[c") {
+        reply.extend_from_slice(b"\x1b[?1;2c");
+    }
+    if !reply.is_empty() {
+        let mut w = writer.lock().unwrap();
+        let _ = w.write_all(&reply);
+        let _ = w.flush();
+    }
+}

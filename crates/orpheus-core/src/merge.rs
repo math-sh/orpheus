@@ -1,0 +1,166 @@
+//! "Aprovar e mergear": pelo PR aberto quando há um, senão localmente na base.
+
+use std::path::Path;
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::worktree::{current_branch, git};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Blocker {
+    /// Há mudanças sem commit no worktree do agente.
+    Dirty,
+    /// A branch tem commits que o PR ainda não viu.
+    Unpushed,
+    /// A branch base não está ativa na pasta do projeto.
+    NotOnBase,
+    /// A pasta do projeto tem mudanças sem commit.
+    BaseDirty,
+    /// Não há nenhum commit novo.
+    Empty,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MergePlan {
+    pub branch: String,
+    pub base: String,
+    pub pr: Option<u64>,
+    pub pr_url: Option<String>,
+    pub head: String,
+    pub commits: u32,
+    pub blocker: Option<Blocker>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Method {
+    #[default]
+    Merge,
+    Squash,
+    Rebase,
+}
+
+struct Pr {
+    number: u64,
+    url: String,
+    base: String,
+    head: String,
+}
+
+fn open_pr(repo: &Path, branch: &str) -> Option<Pr> {
+    let out = Command::new("gh")
+        .args([
+            "pr",
+            "view",
+            branch,
+            "--json",
+            "number,state,url,baseRefName,headRefOid",
+        ])
+        .env("GH_PROMPT_DISABLED", "1")
+        .current_dir(repo)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    (v["state"] == "OPEN").then_some(Pr {
+        number: v["number"].as_u64()?,
+        url: v["url"].as_str()?.to_string(),
+        base: v["baseRefName"].as_str()?.to_string(),
+        head: v["headRefOid"].as_str()?.to_string(),
+    })
+}
+
+fn is_dirty(dir: &Path, untracked: &str) -> Result<bool> {
+    Ok(!git(dir, &["status", "--porcelain", untracked])?
+        .trim()
+        .is_empty())
+}
+
+pub fn plan(repo: &Path, tree: &Path, branch: &str, base: &str) -> Result<MergePlan> {
+    let head = git(tree, &["rev-parse", "HEAD"])?.trim().to_string();
+    if current_branch(tree).as_deref() != Some(branch) {
+        bail!("o worktree não está mais na branch {branch}");
+    }
+    let range = format!("refs/heads/{base}..refs/heads/{branch}");
+    let commits = git(repo, &["rev-list", "--count", &range])?
+        .trim()
+        .parse()
+        .unwrap_or(0);
+    let pr = open_pr(repo, branch);
+    let base = pr
+        .as_ref()
+        .map_or_else(|| base.to_string(), |p| p.base.clone());
+    let blocker = if is_dirty(tree, "--untracked-files=all")? {
+        Some(Blocker::Dirty)
+    } else if let Some(pr) = &pr {
+        (pr.head != head).then_some(Blocker::Unpushed)
+    } else if commits == 0 {
+        Some(Blocker::Empty)
+    } else if current_branch(repo).as_deref() != Some(base.as_str()) {
+        Some(Blocker::NotOnBase)
+    } else if is_dirty(repo, "--untracked-files=no")? {
+        Some(Blocker::BaseDirty)
+    } else {
+        None
+    };
+    Ok(MergePlan {
+        branch: branch.to_string(),
+        base,
+        pr: pr.as_ref().map(|p| p.number),
+        pr_url: pr.map(|p| p.url),
+        head,
+        commits,
+        blocker,
+    })
+}
+
+pub fn execute(repo: &Path, plan: &MergePlan, method: Method) -> Result<()> {
+    if let Some(blocker) = plan.blocker {
+        bail!("não dá para mergear agora: {blocker:?}");
+    }
+    if let Some(number) = plan.pr {
+        let flag = match method {
+            Method::Merge => "--merge",
+            Method::Squash => "--squash",
+            Method::Rebase => "--rebase",
+        };
+        let out = Command::new("gh")
+            .args([
+                "pr",
+                "merge",
+                &number.to_string(),
+                flag,
+                "--match-head-commit",
+                &plan.head,
+            ])
+            .env("GH_PROMPT_DISABLED", "1")
+            .current_dir(repo)
+            .output()
+            .context("executando gh")?;
+        if !out.status.success() {
+            bail!(
+                "gh pr merge: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+        return Ok(());
+    }
+    if let Err(e) = git(repo, &["merge", "--no-ff", "--no-edit", &plan.head]) {
+        let conflict = git(repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok();
+        if conflict {
+            git(repo, &["merge", "--abort"])?;
+            bail!(
+                "conflito: o merge foi abortado e {} ficou como estava",
+                plan.base
+            );
+        }
+        return Err(e);
+    }
+    Ok(())
+}

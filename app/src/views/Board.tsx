@@ -1,0 +1,76 @@
+import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AgentCard } from "../components/AgentCard";
+import { Filo } from "../components/Sprite";
+import { Dot } from "../components/ui";
+import { useApp } from "../store/app";
+import { baseName, COLUMNS, groupByColumn } from "../store/board";
+
+export function Board() {
+  const agents = useApp((s) => s.agents);
+  const filter = useApp((s) => s.filter);
+  const jumpOldest = useApp((s) => s.jumpOldest);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const all = Object.values(agents);
+  const shown = all.filter((a) => !filter || a.project === filter);
+  const columns = groupByColumn(shown);
+  const summary = all.length
+    ? `${shown.length} agentes · ${columns.turn.length} esperando você`
+    : "nenhum agente ainda";
+
+  return (
+    <main className="shell">
+      <header className="top">
+        <h1>Board</h1>
+        <span className="meta ell">{summary}</span>
+        {filter && (
+          <button className="btn sm" onClick={() => useApp.setState({ filter: null })}>
+            <span className="pmark">{baseName(filter)[0]?.toUpperCase()}</span>
+            {baseName(filter)}
+            <X size={14} aria-label="limpar filtro" />
+          </button>
+        )}
+        <span style={{ marginLeft: "auto" }} />
+        {columns.turn.length > 0 && (
+          <button className="btn turn" onClick={jumpOldest}>
+            Responder o mais antigo<span className="kbd">Alt N</span>
+          </button>
+        )}
+      </header>
+      <div className="board">
+        {COLUMNS.map((col) => (
+          <section key={col.id} aria-label={col.title} className="col">
+            <div className="colhead">
+              <Dot column={col.id} />
+              <span className={`ct-${col.id}`}>{col.title}</span>
+              <span className="n">{columns[col.id].length}</span>
+            </div>
+            {columns[col.id].map((a) => (
+              <AgentCard key={a.id} agent={a} now={now} />
+            ))}
+            {columns[col.id].length === 0 && (
+              <div className="empty">
+                {all.length === 0 && col.id === "working" ? (
+                  <>
+                    <Filo pose="sleep" scale={3} />
+                    <span>Nada rodando ainda. Descreva uma tarefa e um agente começa numa branch só dele.</span>
+                    <button className="btn white sm" onClick={() => useApp.setState({ modal: "new" })}>
+                      Criar a primeira tarefa<span className="kbd">Ctrl N</span>
+                    </button>
+                  </>
+                ) : (
+                  <span>{col.empty}</span>
+                )}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}
