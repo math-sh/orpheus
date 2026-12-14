@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::prices::{self, Price};
+use crate::usage::{self, Usage};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -89,13 +90,15 @@ pub fn sum(spend: &Spend, since: Option<&str>, user: &BTreeMap<String, Price>) -
     sum
 }
 
-/// Reads what the transcript, and those of its subagents, gained since the last time.
-pub fn scan(state: &mut Scan, spend: &mut Spend, transcript: &Path) {
-    scan_file(state, spend, transcript);
+/// Reads what the transcript, and those of its subagents, gained since the last
+/// time. Returns the plan limits a Codex transcript reported last in that part.
+pub fn scan(state: &mut Scan, spend: &mut Spend, transcript: &Path) -> Option<Usage> {
+    let limits = scan_file(state, spend, transcript);
     // Claude files each subagent apart, in a folder named after the session.
     for path in jsonl_files(&transcript.with_extension("").join("subagents"), 2) {
         scan_file(state, spend, &path);
     }
+    limits
 }
 
 fn jsonl_files(dir: &Path, depth: u8) -> Vec<PathBuf> {
@@ -117,32 +120,32 @@ fn jsonl_files(dir: &Path, depth: u8) -> Vec<PathBuf> {
         .collect()
 }
 
-fn scan_file(state: &mut Scan, spend: &mut Spend, path: &Path) {
-    let Ok(mut file) = File::open(path) else {
-        return;
-    };
+fn scan_file(state: &mut Scan, spend: &mut Spend, path: &Path) -> Option<Usage> {
+    let mut file = File::open(path).ok()?;
     let progress = state
         .files
         .entry(path.to_string_lossy().into_owned())
         .or_default();
     if file.seek(SeekFrom::Start(progress.offset)).is_err() {
-        return;
+        return None;
     }
     let mut reader = BufReader::new(file);
     let mut line = Vec::new();
+    let mut limits = None;
     loop {
         line.clear();
         let Ok(read) = reader.read_until(b'\n', &mut line) else {
-            return;
+            return limits;
         };
         // A line still being written is left for the next scan.
         if read == 0 || line.last() != Some(&b'\n') {
-            return;
+            return limits;
         }
         progress.offset += read as u64;
         let Ok(value) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
+        limits = usage::codex(&value).or(limits);
         let found = claude(&value, &mut state.seen).or_else(|| codex(&value, progress));
         let Some((mut model, prompt, tokens)) = found else {
             continue;
@@ -307,6 +310,25 @@ mod tests {
 
         let t = spend["2026-12-14T11"]["gpt-x"];
         assert_eq!((t.input, t.cache_read, t.output), (90, 60, 1));
+    }
+
+    #[test]
+    fn brings_the_codex_limits_along() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("r.jsonl");
+        let count = |used: u64| {
+            let line = json!({"type": "event_msg", "timestamp": "2026-12-14T11:00:00Z",
+                "payload": {"type": "token_count", "info": null,
+                    "rate_limits": {"primary": {"used_percent": used, "window_minutes": 300}}}});
+            format!("{line}\n")
+        };
+        append(&path, &count(10));
+        append(&path, &count(30));
+        let (mut state, mut spend) = (Scan::default(), Spend::new());
+        let limits = scan(&mut state, &mut spend, &path).unwrap();
+        assert_eq!(limits.windows[0].used_percent, 30.0);
+        assert!(spend.is_empty());
+        assert!(scan(&mut state, &mut spend, &path).is_none());
     }
 
     #[test]

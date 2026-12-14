@@ -57,6 +57,10 @@ fn route(hub: &Arc<Hub>, id: &str, request: &mut Request) -> Result<Value> {
             hub.handle_hook(id, &serde_json::from_str(&body)?);
             Ok(json!({}))
         }
+        (Method::Post, "/limits") => {
+            hub.report_limits(id, &serde_json::from_str(&body)?);
+            Ok(json!({}))
+        }
         (Method::Post, "/ask") => {
             let decision = hub.ask(id, &serde_json::from_str(&body)?);
             Ok(decision.unwrap_or_else(|| json!({})))

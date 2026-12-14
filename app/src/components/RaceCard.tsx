@@ -3,6 +3,7 @@ import type { Agent } from "../lib/ipc";
 import { useApp } from "../store/app";
 import { baseName, type ColumnId } from "../store/board";
 import { AgentRow } from "./AgentRow";
+import { LimitNote } from "./LimitNote";
 
 /** The runners of one race, one row each. */
 export function RaceCard({ runners, column, now }: { runners: Agent[]; column: ColumnId; now: number }) {
@@ -18,6 +19,7 @@ export function RaceCard({ runners, column, now }: { runners: Agent[]; column: C
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {runners.map((a) => <AgentRow key={a.id} agent={a} now={now} />)}
       </div>
+      <LimitNote agents={runners} now={now} />
       <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => open({ name: "race", id: first.race! })}>
         Compare
       </button>

@@ -21,7 +21,9 @@ pub mod rpc;
 pub mod settings;
 pub mod spend;
 pub mod status;
+pub mod status_line;
 pub mod store;
+pub mod usage;
 pub mod worktree;
 
 pub use agent::{Agent, AgentKind, AgentState};

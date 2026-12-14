@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, AgentState } from "../lib/ipc";
-import { elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText } from "./board";
+import { elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText, limitNote, limitState } from "./board";
 
 const agent = (id: string, state: AgentState, since: number, title = id) =>
   ({ id, state, state_since: since, title, kind: "claude", bot: null, project: "/p", branch: null }) as Agent;
@@ -37,7 +37,7 @@ describe("board", () => {
   });
 
   it("applies hub events", () => {
-    let data = reduce({ agents: {}, messages: [] }, { type: "agent", agent: agent("a", "idle", 1) });
+    let data = reduce({ agents: {}, messages: [], usage: [] }, { type: "agent", agent: agent("a", "idle", 1) });
     expect(Object.keys(data.agents)).toEqual(["a"]);
     data = reduce(data, { type: "removed", id: "a" });
     expect(data.agents).toEqual({});
@@ -132,5 +132,30 @@ describe("schedules", () => {
     for (const text of ["hourly", "daily 07:30", "weekdays 09:00", "weekly fri 18:00", "cron */5 * * * *"]) {
       expect(scheduleText(parseSchedule(text))).toBe(text);
     }
+  });
+});
+
+describe("plan limits", () => {
+  const now = new Date(2026, 11, 14, 10).getTime();
+  const hour = 3_600_000;
+  const window = (used_percent: number, resets_at: number | null) => ({ label: "5-hour", used_percent, resets_at });
+  const usage = (...windows: ReturnType<typeof window>[]) => [{ provider: "claude" as const, windows, updated_at: now }];
+  const card = (over: Partial<Agent>) => ({ kind: "claude", state: "idle", ...over }) as Agent;
+
+  it("points out a limit from 80% until it resets", () => {
+    expect(limitState(window(79.9, now + hour), now)).toBe("ok");
+    expect(limitState(window(80, now + hour), now)).toBe("near");
+    expect(limitState(window(100, null), now)).toBe("reached");
+    expect(limitState(window(100, now), now)).toBe("reset");
+  });
+
+  it("tells a stopped card when the last full window resets", () => {
+    const full = usage(window(100, now + hour), window(104, now + 3 * hour));
+    expect(limitNote(card({}), full, now)).toBe("Claude limit reached · resets 13:00");
+    expect(limitNote(card({ state: "working" }), full, now)).not.toBeNull();
+    expect(limitNote(card({ state: "done" }), full, now)).toBeNull();
+    expect(limitNote(card({ kind: "codex" }), full, now)).toBeNull();
+    expect(limitNote(card({}), usage(window(99, now + hour)), now)).toBeNull();
+    expect(limitNote(card({}), usage(window(100, null)), now)).toBe("Claude limit reached");
   });
 });

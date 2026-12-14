@@ -93,6 +93,7 @@ pub fn dispatch(hub: &Arc<Hub>, method: &str, p: &Value) -> Result<Value> {
             let since: Option<String> = arg(p, "since")?;
             reply(hub.spend_report(since.as_deref(), arg(p, "saving")?)?)
         }
+        "usage" => reply(hub.usage()),
         "price_table" => reply(crate::prices::built_in()),
         "list_bots" => reply(hub.bots()),
         "list_messages" => reply(hub.messages()?),

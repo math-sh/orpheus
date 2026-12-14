@@ -56,6 +56,7 @@ let nextToast = 1;
 export const useApp = create<AppState>((set, get) => ({
   agents: {},
   messages: [],
+  usage: [],
   loaded: false,
   projects: [],
   bots: [],
@@ -85,14 +86,16 @@ export const useApp = create<AppState>((set, get) => ({
     else get().toast({ text: "Nobody is waiting for you right now." });
   },
   refresh: async () => {
-    const [agents, messages, projects, bots, settings] = await Promise.all([
+    const [agents, messages, projects, bots, settings, usage] = await Promise.all([
       api.agents(),
       api.messages(),
       api.projects(),
       api.bots(),
       api.settings(),
+      // A daemon from before the update doesn't know the method.
+      api.usage().catch(() => []),
     ]);
-    set({ agents: Object.fromEntries(agents.map((a) => [a.id, a])), messages, projects, bots, settings, loaded: true });
+    set({ agents: Object.fromEntries(agents.map((a) => [a.id, a])), messages, projects, bots, settings, usage, loaded: true });
   },
   reloadBots: async () => set({ bots: await api.bots() }),
   resume: (id) =>

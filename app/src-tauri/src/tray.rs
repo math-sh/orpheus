@@ -123,7 +123,7 @@ impl Tray {
                 HubEvent::Removed { id } => {
                     waiting.remove(id);
                 }
-                HubEvent::Message { .. } | HubEvent::Settings { .. } => {}
+                HubEvent::Message { .. } | HubEvent::Settings { .. } | HubEvent::Usage { .. } => {}
             }
             if *waiting == before {
                 return;

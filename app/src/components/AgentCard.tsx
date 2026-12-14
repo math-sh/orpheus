@@ -3,6 +3,7 @@ import type { Agent } from "../lib/ipc";
 import { useApp } from "../store/app";
 import { baseName, canResume, columnOf, elapsed, estimate, totalTokens } from "../store/board";
 import { AgentRow } from "./AgentRow";
+import { LimitNote } from "./LimitNote";
 import { CardQuestion } from "./QuestionActions";
 import { Avatar } from "./Sprite";
 
@@ -41,6 +42,7 @@ export function AgentCard({ agent, now, workers = [] }: { agent: Agent; now: num
       ) : (
         message && <span className="clamp muted">{message}</span>
       )}
+      <LimitNote agents={[agent, ...workers]} now={now} />
       {column === "done" && agent.worktree && (
         <div className="lift row">
           <button className="btn sm" onClick={() => open({ name: "agent", id: agent.id, tab: "diff" })}>
