@@ -108,7 +108,7 @@ export function sessionsOf(agents: Agent[], project: string): Agent[] {
 /** Whether an exited agent can be started again. */
 export const canResume = (a: Agent) => a.state === "exited" && (a.kind === "shell" || !!a.session_id);
 
-export const KINDS: [AgentKind, string][] = [["claude", "Claude"], ["codex", "Codex"], ["shell", "Terminal"]];
+export const KINDS: [AgentKind, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["shell", "Terminal"]];
 
 export const EFFORTS = { claude: ["low", "medium", "high", "xhigh", "max"], codex: ["low", "medium", "high", "xhigh"] };
 

@@ -28,6 +28,7 @@ pub fn dispatch(hub: &Arc<Hub>, method: &str, p: &Value) -> Result<Value> {
             reply(hub.trust_project(&arg::<String>(p, "project")?, &arg(p, "commands")?)?)
         }
         "list_branches" => reply(hub.branches(&arg::<String>(p, "project")?)),
+        "list_models" => reply(hub.models(arg(p, "agent")?, arg(p, "refresh")?)),
         "list_agents" => reply(hub.agents()),
         "create_agent" => reply(hub.create_agent(arg(p, "request")?)?),
         "create_race" => reply(hub.create_race(arg(p, "request")?)?),

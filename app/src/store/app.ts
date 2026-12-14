@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { api, type Bot, type HubEvent, type Settings } from "../lib/ipc";
+import { api, type Bot, type Catalog, type HubEvent, type Settings } from "../lib/ipc";
 import { type Comment, type Data, longestWaiting, reduce, sameLine } from "./board";
+import type { Family } from "./models";
 
 export type View = { name: "board" } | { name: "agent"; id: string; tab?: "term" | "diff" } | { name: "bots"; bot?: string } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
 export type Modal = "new" | "palette" | null;
@@ -19,6 +20,9 @@ interface AppState extends Data {
   projects: string[];
   bots: Bot[];
   settings: Settings;
+  /** What each CLI listed; absent while it is being asked. */
+  catalogs: Partial<Record<Family, Catalog>>;
+  loadModels: (family: Family, refresh?: boolean) => void;
   /** Diff comments not sent yet, by agent. */
   reviews: Record<string, Comment[]>;
   /** Writes, replaces or (with blank text) removes the comment of a line. */
@@ -52,6 +56,7 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 let nextToast = 1;
+const asking = new Set<Family>();
 
 export const useApp = create<AppState>((set, get) => ({
   agents: {},
@@ -61,6 +66,19 @@ export const useApp = create<AppState>((set, get) => ({
   projects: [],
   bots: [],
   settings: DEFAULT_SETTINGS,
+  catalogs: {},
+  loadModels: (family, refresh = false) => {
+    // A list the CLI gave is kept; a fallback is asked about again.
+    if (asking.has(family) || (!refresh && get().catalogs[family]?.source === "cli")) return;
+    asking.add(family);
+    const put = (catalog: Catalog | undefined) => set((s) => ({ catalogs: { ...s.catalogs, [family]: catalog } }));
+    if (refresh) put(undefined);
+    api
+      .models(family, refresh)
+      .catch((e): Catalog => ({ models: [], default_efforts: [], source: "missing", problem: String(e) }))
+      .then(put)
+      .finally(() => asking.delete(family));
+  },
   reviews: {},
   comment: (id, comment) =>
     set((s) => {

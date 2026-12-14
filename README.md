@@ -45,7 +45,9 @@ npm run tauri dev
 - Spend is read from the transcripts at the end of each turn, subagents included. Amounts are estimates from list prices, which you can change in Settings; a subscription is not billed per token.
 - "Plan limits", on the Spend screen, shows how much of the Claude and Codex plan limits is used and when each window resets, with a warning from 80% there and in the sidebar; at 100% the cards of stopped agents say when. The numbers are the ones the agents get with their answers: Claude Code hands them to a status line that Orpheus sets (claude.ai Pro and Max plans; yours still runs and is what you see), and Codex writes them in its transcripts, read at the end of each turn. No credentials are read.
 - "Save tokens" (per task, or by default in Settings) picks a cheaper model and effort, asks for short answers and limits messages between bots. With it on by default, fewer agents can run at once. Spend can be filtered to compare the two.
-- A coordinator (the Coordinate switch on a new task) splits its task between worker agents with `orpheus worker`, then ends its turn. Each worker reports once with `orpheus worker done`, which wakes the coordinator; so does a worker that exits, stays silent, waits 10 minutes for an answer or prints nothing for 30 minutes mid-turn (both times can be changed in Settings). Workers share its folder or get a branch of their own, at most 4 at once (2 when saving tokens).
+- A coordinator (“Coordinate” on a new task) splits its task between worker agents with `orpheus worker`, then ends its turn. Each worker reports once with `orpheus worker done`, which wakes the coordinator; so does a worker that exits, stays silent, waits 10 minutes for an answer or prints nothing for 30 minutes mid-turn (both times can be changed in Settings). Workers share its folder or get a branch of their own, at most 4 at once (2 when saving tokens).
+- On a new task, the agent, model, effort, mode and base branch are dropdowns under the prompt. A worktree starts from the repository's main branch (what `origin/HEAD` points at, else `main` or `master`), whatever is checked out; branches that are merged, deleted on the remote or untouched for 30 days are behind “older branches”. The proposed name of the new branch can be edited.
+- The model lists, on a new task and in Settings, come from the installed CLI (`codex debug models`, and a `list_models` request to Claude Code, which makes no API turn), with a built-in list when it can't be asked. A name can be typed when the search matches nothing.
 - A `.orpheus.toml` at the root of a project prepares each new worktree. Its commands run only after you approve them on the New task screen, and again if they change. `setup` runs in the task's terminal before the agent; if it fails, Enter retries it and `s` then Enter starts the agent without it. `archive` runs before the worktree is removed. `shared` paths are linked from the main checkout and `copy` files are copied, both of them ignored by git:
 
   ```toml
@@ -111,4 +113,4 @@ cargo run --example smoke_question -- <folder>
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The agent icons come from [Lobe Icons](https://github.com/lobehub/lobe-icons), also MIT ([notice](app/src/assets/agents/LICENSE)); the brands are trademarks of their owners.

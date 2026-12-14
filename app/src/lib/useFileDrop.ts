@@ -52,5 +52,5 @@ export function useFileDrop(
       .catch((err) => useApp.getState().fail(err, "The image was not attached"));
   };
 
-  return { over, onPaste };
+  return { over, onPaste, insert };
 }
