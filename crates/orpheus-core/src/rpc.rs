@@ -89,6 +89,10 @@ pub fn dispatch(hub: &Arc<Hub>, method: &str, p: &Value) -> Result<Value> {
         "pty_resize" => reply(hub.resize(&id()?, arg(p, "cols")?, arg(p, "rows")?)?),
         "diff_stats" => reply(hub.diff_stats(&id()?)?),
         "diff_patch" => reply(hub.diff_patch(&id()?)?),
+        "chat" => {
+            let subagent: Option<String> = arg(p, "subagent")?;
+            reply(hub.chat(&id()?, arg(p, "after")?, subagent.as_deref())?)
+        }
         "ai_info" => reply(hub.ai_info(&id()?)?),
         "spend_report" => {
             let since: Option<String> = arg(p, "since")?;

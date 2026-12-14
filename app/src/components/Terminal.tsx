@@ -6,7 +6,7 @@ import { takePastedImages, useDroppedPaths } from "../lib/useFileDrop";
 import { useApp } from "../store/app";
 import { insertPaths } from "../store/board";
 
-export function Terminal({ id, handle, drops, agentKeys, hidden }: {
+export function Terminal({ id, handle, drops, agentKeys, hidden, onGone }: {
   id: string;
   /** Filled with the terminal while it is on screen. */
   handle: RefObject<XTerm | null>;
@@ -14,13 +14,17 @@ export function Terminal({ id, handle, drops, agentKeys, hidden }: {
   drops: boolean;
   /** An agent's prompt: Ctrl V pastes, so that images arrive as paths. A shell keeps the key. */
   agentKeys: boolean;
-  /** Covered by the panel: it must not take the focus. */
+  /** Covered by the panel or the chat: it must not take the focus. */
   hidden: boolean;
+  /** There is no terminal to show: the process ended with a previous daemon. */
+  onGone?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const fail = useApp((s) => s.fail);
   const covered = useRef(hidden);
   covered.current = hidden;
+  const gone = useRef(onGone);
+  gone.current = onGone;
 
   // The paths go where the agent's cursor is; nothing is sent.
   const insert = (paths: string[]) => {
@@ -93,7 +97,11 @@ export function Terminal({ id, handle, drops, agentKeys, hidden }: {
       .then(() => api.resize(id, term.cols, term.rows - 1))
       .then(() => api.resize(id, term.cols, term.rows))
       .then(() => !covered.current && term.focus())
-      .catch(() => term.write("\r\n\x1b[2magent exited\x1b[0m\r\n"));
+      .catch(() => {
+        if (closed) return;
+        term.write("\r\n\x1b[2magent exited\x1b[0m\r\n");
+        gone.current?.();
+      });
 
     let size = `${term.cols}x${term.rows}`;
     const observer = new ResizeObserver(() => {

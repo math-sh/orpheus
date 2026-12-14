@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, type Bot, type Catalog, type HubEvent, type Settings } from "../lib/ipc";
 import { type Comment, type Data, longestWaiting, reduce, sameLine } from "./board";
+import { type ChatBox, EMPTY_BOX } from "./chat";
 import type { Family } from "./models";
 
 export type View = { name: "board" } | { name: "agent"; id: string; tab?: "diff" } | { name: "bots"; bot?: string } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
@@ -27,6 +28,9 @@ interface AppState extends Data {
   reviews: Record<string, Comment[]>;
   /** Writes, replaces or (with blank text) removes the comment of a line. */
   comment: (id: string, comment: Comment) => void;
+  /** What is being written and not yet seen in each agent's chat. */
+  chats: Record<string, ChatBox>;
+  editChat: (id: string, change: (box: ChatBox) => Partial<ChatBox>) => void;
   view: View;
   modal: Modal;
   filter: string | null;
@@ -84,6 +88,12 @@ export const useApp = create<AppState>((set, get) => ({
     set((s) => {
       const others = (s.reviews[id] ?? []).filter((c) => !sameLine(c, comment));
       return { reviews: { ...s.reviews, [id]: comment.text.trim() ? [...others, comment] : others } };
+    }),
+  chats: {},
+  editChat: (id, change) =>
+    set((s) => {
+      const box = s.chats[id] ?? EMPTY_BOX;
+      return { chats: { ...s.chats, [id]: { ...box, ...change(box) } } };
     }),
   view: { name: "board" },
   modal: null,

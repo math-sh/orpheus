@@ -55,6 +55,7 @@ Taken from [Orca](https://github.com/stablyai/orca), the reference for how Orphe
 - [x] 6. Event triggers (M, needs 2 and 5). A task with "Auto-fix CI" on gets failed checks and review comments without being asked. The daemon polls `gh` only while there are open pull requests.
 - [x] 7. Tell a coordinator about a worker that is stuck (S). A turn that ends without a report was already reminded once; this covers one that waits for an answer or goes quiet. Builds on `hub/workers.rs`.
 - [x] 8. Usage limits (M). How much of the Claude and Codex plan limits is used and when they reset, next to spend, with a warning from 80%. The numbers come from Claude Code's status line and Codex's transcripts.
+- [x] Chat view (M). A "Chat | Terminal" switch on a Claude task shows the same session as a conversation, read from its transcript, with a composer that types into the terminal. An exited agent keeps its conversation. Codex, streaming of the answer and a menu of slash commands are not covered.
 
 ### 4c: More agents and more room
 
