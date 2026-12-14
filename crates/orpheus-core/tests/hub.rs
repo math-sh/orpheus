@@ -513,6 +513,60 @@ fn an_exited_agent_resumes_its_conversation() {
 }
 
 #[test]
+fn the_chat_is_read_from_the_transcript_and_resumes_the_agent() {
+    let f = fixture();
+    // This fake also shows the arguments it received.
+    let fake = f.dir.path().canonicalize().unwrap().join("fake-claude");
+    std::fs::write(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n").unwrap();
+    let a = new_dev(&f, false);
+    let none = f.hub.chat(&a.id, None, None).unwrap();
+    assert!(none.entries.is_empty() && none.cursor.is_none() && !none.reset);
+
+    let transcript = f.dir.path().join("session.jsonl");
+    let line = |text: &str| {
+        let line = json!({"type": "user", "uuid": text, "message": {"content": text}});
+        format!("{line}\n")
+    };
+    std::fs::write(&transcript, line("first")).unwrap();
+    let hooked = |path: &Path| HookEvent {
+        session_id: Some("session-42".into()),
+        transcript_path: Some(path.to_string_lossy().into_owned()),
+        ..event("SessionStart")
+    };
+    f.hub.handle_hook(&a.id, &hooked(&transcript));
+
+    let all = f.hub.chat(&a.id, None, None).unwrap();
+    assert_eq!(all.entries.len(), 1);
+    let more = f.hub.chat(&a.id, all.cursor.clone(), None).unwrap();
+    assert!(more.entries.is_empty() && !more.reset);
+
+    // Rewritten shorter, then replaced by another session.
+    std::fs::write(&transcript, line("new")).unwrap();
+    let shorter = f.hub.chat(&a.id, all.cursor, None).unwrap();
+    assert!(shorter.reset && shorter.entries.len() == 1);
+    let other = f.dir.path().join("other.jsonl");
+    std::fs::write(&other, line("elsewhere")).unwrap();
+    f.hub.handle_hook(&a.id, &hooked(&other));
+    let switched = f.hub.chat(&a.id, shorter.cursor, None).unwrap();
+    assert!(switched.reset && switched.entries.len() == 1);
+    assert!(f.hub.chat(&a.id, None, Some("../x")).is_err());
+
+    // An exited agent keeps its conversation, and a message resumes it.
+    f.hub.kill_agent(&a.id);
+    wait_for("the exit", || {
+        f.hub.agent(&a.id).unwrap().state == AgentState::Exited
+    });
+    assert_eq!(f.hub.chat(&a.id, None, None).unwrap().entries.len(), 1);
+    f.hub.instruct(&a.id, "carry on").unwrap();
+    assert_eq!(f.hub.agent(&a.id).unwrap().state, AgentState::Starting);
+    let screen = terminal(&f.hub, &a.id);
+    wait_for("the resume argument", || {
+        contains(&screen, "--resume=session-42") && contains(&screen, "-- carry on")
+    });
+    f.hub.shutdown();
+}
+
+#[test]
 fn archived_agents_can_be_listed_and_restored() {
     let f = fixture();
     let a = new_dev(&f, true);

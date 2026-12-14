@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::agent::{Agent, AgentKind, AgentState, IssueRef, Outcome, Report, Setup};
 use crate::ai_info::{self, AgentInfo, Homes};
 use crate::bots::{self, Bot, BotSpec};
+use crate::chat::{self, Chat, Cursor};
 use crate::github::{self, Issue, Logged, Outcome as CheckOutcome, PrStatus};
 use crate::launch::{self, Launch, Programs, Worker};
 use crate::merge::{self, MergePlan, Method, PrDraft};
@@ -247,6 +248,8 @@ pub struct Hub {
     fixing: Mutex<()>,
     /// One transcript is read at a time.
     scanning: Mutex<()>,
+    /// What each subagent has done, by the length of its transcript when read.
+    activity: Mutex<HashMap<PathBuf, (u64, u32, u64)>>,
     /// Set on shutdown: agents that exit then are not reported.
     closing: AtomicBool,
 }
@@ -287,6 +290,7 @@ impl Hub {
             automating: Mutex::default(),
             fixing: Mutex::default(),
             scanning: Mutex::default(),
+            activity: Mutex::default(),
             closing: AtomicBool::new(false),
         });
         let url = crate::hooks_server::serve(&hub)?;
@@ -445,6 +449,64 @@ impl Hub {
             &homes,
             &orpheus,
         ))
+    }
+
+    /// The conversation of a Claude agent, or of one of its subagents, after
+    /// what the client already has. An exited agent keeps it: it is read from
+    /// the transcript.
+    pub fn chat(&self, id: &str, after: Option<Cursor>, subagent: Option<&str>) -> Result<Chat> {
+        let a = self.agent(id)?;
+        if a.kind != AgentKind::Claude {
+            bail!("only Claude has a chat view");
+        }
+        let nothing = Chat {
+            reset: after.is_some(),
+            ..Chat::default()
+        };
+        let Some(main) = a.transcript_path.map(PathBuf::from) else {
+            return Ok(nothing);
+        };
+        let path = match subagent {
+            Some(agent) => chat::subagent_transcript(&main, agent)?,
+            None => main.clone(),
+        };
+        // A new session has not written its file yet.
+        let length = match std::fs::metadata(&path) {
+            Ok(meta) => meta.len(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(nothing),
+            Err(e) => return Err(e).context("opening the transcript"),
+        };
+        let file = path.to_string_lossy().into_owned();
+        // Another session, or a file rewritten shorter, is read from the start.
+        let (offset, reset) = match after {
+            Some(c) if c.file == file && c.offset <= length => (c.offset, false),
+            Some(_) => (0, true),
+            None => (0, false),
+        };
+        let (entries, offset) = chat::read(&path, offset)?;
+        let mut subagents = chat::subagents(&main);
+        let mut activity = self.activity.lock().unwrap();
+        for sub in &mut subagents {
+            let Ok(path) = chat::subagent_transcript(&main, &sub.agent) else {
+                continue;
+            };
+            let length = std::fs::metadata(&path).map_or(0, |m| m.len());
+            let known = activity.get(&path).filter(|(read, ..)| *read == length);
+            (sub.tools, sub.seconds) = match known {
+                Some(&(_, tools, seconds)) => (tools, seconds),
+                None => {
+                    let (tools, seconds) = chat::activity(&path);
+                    activity.insert(path, (length, tools, seconds));
+                    (tools, seconds)
+                }
+            };
+        }
+        Ok(Chat {
+            cursor: Some(Cursor { file, offset }),
+            reset,
+            entries,
+            subagents,
+        })
     }
 
     pub fn settings(&self) -> Settings {
@@ -1564,13 +1626,18 @@ impl Hub {
         Ok(())
     }
 
-    /// Free text for an agent, as if the user typed it in the terminal.
+    /// Free text for an agent, as if the user typed it in the terminal. An
+    /// exited Claude is resumed with it.
     pub fn instruct(self: &Arc<Self>, id: &str, text: &str) -> Result<()> {
         let text = sanitize(text.trim());
         if text.is_empty() {
             bail!("write the instruction");
         }
         let agent = self.agent(id)?;
+        if agent.state == AgentState::Exited && agent.kind == AgentKind::Claude {
+            self.resume_with(id, &text)?;
+            return Ok(());
+        }
         // With a dialog open the text becomes the answer: pasting it would confirm the selected option.
         if let Some(q) = agent.question {
             let allow = (q.kind == QuestionKind::Permission).then_some(false);

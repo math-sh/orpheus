@@ -217,6 +217,35 @@ export interface Answer {
   release?: boolean;
 }
 
+export type ChatEntry =
+  | { type: "user" | "agent"; id: string; text: string }
+  | { type: "tool"; id: string; name: string; summary: string; file: string | null }
+  | { type: "result"; id: string; ok: boolean; output: string; note: string | null; added: number; removed: number }
+  | { type: "subagent"; id: string; description: string };
+
+export interface ChatCursor {
+  file: string;
+  offset: number;
+}
+
+export interface ChatSubagent {
+  /** Of the entry that started it. */
+  id: string;
+  /** What its conversation is asked for with. */
+  agent: string;
+  finished: boolean;
+  tools: number;
+  seconds: number;
+}
+
+export interface Chat {
+  cursor: ChatCursor | null;
+  /** What was read before belongs to another file. */
+  reset: boolean;
+  entries: ChatEntry[];
+  subagents: ChatSubagent[];
+}
+
 export type MergeMethod = "merge" | "squash" | "rebase";
 
 export interface MergePlan {
@@ -363,6 +392,7 @@ export const api = {
   answer: (id: string, answer: Answer) => rpc<void>("answer", { id, answer }),
   instruct: (id: string, message: string) => rpc<void>("instruct", { id, message }),
   pause: (id: string) => rpc<void>("pause", { id }),
+  chat: (id: string, after: ChatCursor | null, subagent: string | null) => rpc<Chat>("chat", { id, after, subagent }),
   automations: () => rpc<Scheduled[]>("list_automations"),
   automationRuns: (id: string) => rpc<AutomationRun[]>("automation_runs", { id }),
   saveAutomation: (automation: Automation) => rpc<Automation>("save_automation", { automation }),

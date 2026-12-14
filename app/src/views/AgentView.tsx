@@ -1,5 +1,5 @@
 import type { Terminal as XTerm } from "@xterm/xterm";
-import { ArrowLeft, PanelRight, Pause } from "lucide-react";
+import { ArrowLeft, MessageSquare, PanelRight, Pause, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AgentPanel, Changes } from "../components/AgentPanel";
@@ -12,9 +12,11 @@ import { CloseButton, Dialog } from "../components/ui";
 import { type Agent, api } from "../lib/ipc";
 import { useMedia } from "../lib/useMedia";
 import { useApp } from "../store/app";
+import { loadMode, type Mode, saveMode } from "../store/chat";
 import { baseName, canResume, columnOf, elapsed, STATE_NAMES } from "../store/board";
 import { loadPrefs, NARROW, type PanelTab, savePrefs, tabsOf } from "../store/panel";
 import { actionFor, bindings } from "../store/shortcuts";
+import { ChatView } from "./ChatView";
 
 const CHIP = {
   turn: { background: "var(--turn-soft)", color: "var(--turn)" },
@@ -51,15 +53,40 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
   // Part or all of the terminal is behind the panel.
   const covered = wide || (shown && narrow);
 
+  const [preferred, setPreferred] = useState(loadMode);
+  // Set when there is no terminal left to show; it is not the user's choice.
+  const [gone, setGone] = useState(false);
+  const [forced, setForced] = useState(false);
+  const claude = agent?.kind === "claude";
+  const stranded = gone && agent?.state === "exited" && !!agent.transcript_path;
+  const mode: Mode = claude && (stranded || forced) ? "chat" : claude ? preferred : "terminal";
+  const chat = mode === "chat";
+  const choose = (next: Mode) => {
+    setForced(false);
+    setPreferred(next);
+    saveMode(next);
+  };
+  useEffect(() => {
+    if (stranded) setForced(true);
+    else if (agent?.state !== "exited") setGone(false);
+  }, [stranded, agent?.state]);
+
   const term = useRef<XTerm>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLElement>(null);
   const wasCovered = useRef(false);
+  const focusInput = () => (chat ? composer.current : term.current)?.focus();
   useEffect(() => {
     // Keys follow what is on top, so that Esc closes it.
     if (covered) panel.current?.focus();
-    else if (wasCovered.current) term.current?.focus();
+    else if (wasCovered.current) focusInput();
     wasCovered.current = covered;
   }, [covered]);
+  const wasChat = useRef(chat);
+  useEffect(() => {
+    if (wasChat.current && !chat && !covered) term.current?.focus();
+    wasChat.current = chat;
+  }, [chat]);
 
   const latest = useRef({ shown, wide, show });
   latest.current = { shown, wide, show };
@@ -125,7 +152,13 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
     if (narrow) show(false);
     else setExpanded(false);
     // Once the panel is out of the way.
-    requestAnimationFrame(() => term.current?.focus());
+    requestAnimationFrame(focusInput);
+  };
+  const screen = () => (term.current ? lastLines(term.current, 8) : "");
+  const toTerminal = () => choose("terminal");
+  const showDiff = () => {
+    setTab("diff");
+    show(true);
   };
 
   return (
@@ -140,14 +173,28 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
           <span className="meta ell">{who} · {baseName(agent.project)}{agent.branch && ` · ${agent.branch}`}{agent.saving && " · saving tokens"}</span>
         </div>
         <span style={{ marginLeft: "auto" }} />
+        {claude && (
+          <div className="switch" role="group" aria-label="View">
+            <button aria-pressed={chat} aria-label="Chat" onClick={() => choose("chat")}>
+              <MessageSquare size={13} />
+              {!narrow && "Chat"}
+            </button>
+            <button aria-pressed={!chat} aria-label="Terminal" disabled={stranded} title={stranded ? "Nothing is left of the terminal" : undefined} onClick={toTerminal}>
+              <SquareTerminal size={13} />
+              {!narrow && "Terminal"}
+            </button>
+          </div>
+        )}
         <span className="row" style={{ gap: 6, flex: "none", height: 26, padding: "0 10px", borderRadius: 99, fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", ...CHIP[column] }}>
           <span className={`dot ${column}`} />
-          {exited ? `Exited (code ${agent.exit_code ?? "?"})` : `${STATE_NAMES[column]} · ${column === "turn" && time !== "now" ? `${time} ago` : time}`}
+          {/* Beside the switch of a narrow window the colour and the dot say the state. */}
+          {exited ? `Exited (code ${agent.exit_code ?? "?"})` : narrow && claude ? time : `${STATE_NAMES[column]} · ${column === "turn" && time !== "now" ? `${time} ago` : time}`}
         </span>
         {agent.race && rivals > 0 && (
           <button className="btn sm" onClick={() => open({ name: "race", id: agent.race! })}>Compare {rivals + 1} runners</button>
         )}
-        {column === "working" && !shell && (
+        {/* A narrow chat has its own Stop, by the composer. */}
+        {column === "working" && !shell && !(narrow && chat) && (
           <button className="btn sm" onClick={() => api.pause(id).catch((e) => fail(e))}><Pause size={14} />Pause</button>
         )}
         {!exited && <button className="btn sm ghost" onClick={() => void api.kill(id)}>Stop</button>}
@@ -158,17 +205,36 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
         </button>
       </header>
       <div style={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }} inert={wide}>
-          {/* A resumed agent has a new terminal: the key attaches again. */}
-          <Terminal key={exited ? "exited" : "live"} id={id} handle={term} agentKeys={!shell} hidden={covered} drops={!exited && !modal && !merging && !proposing && !wide} />
-          {exited ? (
-            <Ended agent={agent} />
-          ) : (
-            !shell && agent.question && (
-              <div className="composer">
-                <AgentQuestion key={agent.question.id} agent={agent} keys={!covered} />
-              </div>
-            )
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative" }} inert={wide}>
+          {/* It stays under the chat: the same session, at the same size. */}
+          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} inert={chat}>
+            {/* A resumed agent has a new terminal: the key attaches again. */}
+            <Terminal key={exited ? "exited" : "live"} id={id} handle={term} agentKeys={!shell} hidden={covered || chat} drops={!chat && !exited && !modal && !merging && !proposing && !wide} onGone={() => setGone(true)} />
+            {exited ? (
+              // The chat shows its own: never two of them.
+              !chat && <Ended agent={agent} />
+            ) : (
+              !shell && !chat && agent.question && (
+                <div className="composer">
+                  <AgentQuestion key={agent.question.id} agent={agent} keys={!covered} />
+                </div>
+              )
+            )}
+          </div>
+          {chat && (
+            <ChatView
+              key={id}
+              agent={agent}
+              now={now}
+              covered={covered}
+              drops={!modal && !merging && !proposing && !covered}
+              keys={!covered}
+              field={composer}
+              footer={exited && <Ended agent={agent} />}
+              screen={screen}
+              onTerminal={toTerminal}
+              onDiff={showDiff}
+            />
           )}
         </div>
         {shown && (
@@ -195,6 +261,17 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
       {proposing && <PullRequestDialog agent={agent} onClose={() => setProposing(false)} onOpened={setPrUrl} />}
     </main>
   );
+}
+
+/** What the terminal shows now, as plain text. */
+function lastLines(term: XTerm, count: number): string {
+  const buffer = term.buffer.active;
+  const lines: string[] = [];
+  for (let y = buffer.baseY + term.rows - 1; y >= 0 && lines.length < count; y--) {
+    const line = buffer.getLine(y)?.translateToString(true) ?? "";
+    if (line.trim()) lines.unshift(line);
+  }
+  return lines.join("\n");
 }
 
 /** Footer of an exited agent: archive, with or without the worktree. */
