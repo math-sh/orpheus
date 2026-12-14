@@ -63,7 +63,7 @@ export function PrView({ agent, onOpen }: { agent: Agent; onOpen: () => void }) 
 
   if (!pr)
     return (
-      <div style={{ flex: 1, overflow: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+      <div style={{ flex: 1, overflow: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
         {error ? <span className="err" style={{ whiteSpace: "pre-wrap" }}>{error}</span> : <span className="meta">{pr === null ? "No open pull request for this branch." : "Asking GitHub…"}</span>}
         {pr === null && <button className="btn sm" onClick={onOpen}>Open pull request</button>}
         {(error || pr === null) && refresh}
@@ -73,13 +73,18 @@ export function PrView({ agent, onOpen }: { agent: Agent; onOpen: () => void }) 
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-      <div style={{ flex: 1, overflow: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <strong style={{ fontWeight: 600 }}>Pull request #{pr.number}</strong>
-          <span style={{ marginLeft: "auto" }} />
-          {auto}
-          {refresh}
-          <button className="btn sm" onClick={() => api.openUrl(pr.url).catch((e) => fail(e))}>View on GitHub</button>
+      <div style={{ flex: 1, overflow: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="row">
+            <strong style={{ fontWeight: 600 }}>Pull request #{pr.number}</strong>
+            <span style={{ marginLeft: "auto" }} />
+            <button className="btn sm" onClick={() => api.openUrl(pr.url).catch((e) => fail(e))}>View on GitHub</button>
+          </div>
+          <div className="row">
+            {auto}
+            <span style={{ marginLeft: "auto" }} />
+            {refresh}
+          </div>
         </div>
         <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span className="muted" style={{ fontSize: 13 }}>Checks</span>
