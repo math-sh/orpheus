@@ -1,16 +1,19 @@
 //! The `orpheus` CLI, used by the hooks and by bots from inside an agent.
 
 use std::ffi::OsString;
-use std::io::Read;
-use std::path::PathBuf;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{self, Stdio};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use orpheus_core::WorkerRequest;
 use orpheus_core::agent::Outcome;
+use orpheus_core::ai_info::Homes;
 use orpheus_core::launch::PERMISSION_TIMEOUT_SECS;
 use orpheus_core::messages::{MessageKind, SendRequest};
+use orpheus_core::status_line;
 use serde_json::{Value, json};
 
 #[derive(Parser)]
@@ -28,6 +31,9 @@ enum Command {
         /// Codex sends the JSON as an argument; Claude, through stdin.
         payload: Option<String>,
     },
+    /// Claude's status line: tells the plan limits, then draws the user's (internal use).
+    #[command(hide = true)]
+    Statusline,
     /// Reports the project's setup (internal use).
     #[command(hide = true)]
     SetupStatus { code: Option<u32> },
@@ -189,6 +195,10 @@ pub fn run(args: Vec<OsString>) -> i32 {
             }
             0
         }
+        Command::Statusline => statusline().unwrap_or_else(|e| {
+            eprintln!("orpheus statusline: {e:#}");
+            1
+        }),
         command => match execute(command) {
             Ok(()) => 0,
             Err(e) => {
@@ -252,9 +262,53 @@ fn execute(command: Command) -> Result<()> {
         Command::SetupStatus { code } => {
             call("/setup", Some(json!({ "code": code })))?;
         }
-        Command::Hook { .. } => unreachable!("handled in run"),
+        Command::Hook { .. } | Command::Statusline => unreachable!("handled in run"),
     }
     Ok(())
+}
+
+/// Set for the user's status line, so that one calling this one doesn't loop.
+const IN_STATUS_LINE: &str = "ORPHEUS_STATUSLINE";
+
+/// Runs the user's status line on the same input, printing what it prints, and
+/// sends Orpheus the plan limits. Returns the exit code.
+fn statusline() -> Result<i32> {
+    let mut input = Vec::new();
+    std::io::stdin().take(1024 * 1024).read_to_end(&mut input)?;
+    let session: Value = serde_json::from_slice(&input).unwrap_or_default();
+    let project = session["workspace"]["project_dir"]
+        .as_str()
+        .or_else(|| session["cwd"].as_str())
+        .unwrap_or(".");
+    let theirs = status_line::of_user(&Homes::from_env().claude, Path::new(project))
+        .filter(|_| std::env::var_os(IN_STATUS_LINE).is_none());
+    let child = theirs
+        .map(|line| {
+            let mut child = process::Command::new("sh")
+                .arg("-c")
+                .arg(line["command"].as_str().unwrap_or_default())
+                .env(IN_STATUS_LINE, "1")
+                .stdin(Stdio::piped())
+                .spawn()
+                .context("running your status line")?;
+            // It may well not read its input.
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(&input);
+            }
+            anyhow::Ok(child)
+        })
+        .transpose()?;
+    let limits = &session["rate_limits"];
+    if limits.is_object() && std::env::var_os("ORPHEUS_HOOK_URL").is_some() {
+        let wait = Duration::from_secs(1);
+        if let Err(e) = call_within("/limits", Some(limits.clone()), wait) {
+            eprintln!("orpheus statusline: {e:#}");
+        }
+    }
+    Ok(match child {
+        Some(mut child) => child.wait()?.code().unwrap_or(1),
+        None => 0,
+    })
 }
 
 /// Hook fields may carry whole files; only what is needed goes on.

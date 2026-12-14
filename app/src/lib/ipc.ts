@@ -132,6 +132,19 @@ export interface SpendReport {
   tasks: (Sum & { id: string; title: string; who: string; project: string; archived: boolean; saving: boolean; team: Sum | null })[];
 }
 
+export interface LimitWindow {
+  label: string;
+  used_percent: number;
+  resets_at: number | null;
+}
+
+/** A provider's plan limits, as it last reported them. */
+export interface Usage {
+  provider: "claude" | "codex";
+  windows: LimitWindow[];
+  updated_at: number;
+}
+
 export interface Price {
   input: number;
   output: number;
@@ -293,7 +306,8 @@ export type HubEvent =
   | { type: "settings"; settings: Settings }
   | { type: "agent"; agent: Agent }
   | { type: "removed"; id: string }
-  | { type: "message"; message: Message };
+  | { type: "message"; message: Message }
+  | { type: "usage"; usage: Usage[] };
 
 /** Calls a method of the daemon. */
 const rpc = <T>(method: string, params: Record<string, unknown> = {}) => invoke<T>("rpc", { method, params });
@@ -359,6 +373,7 @@ export const api = {
   diffPatch: (id: string) => rpc<string>("diff_patch", { id }),
   /** `since` is a UTC hour, as `2026-12-14T03`. */
   spendReport: (since: string | null, saving: boolean | null) => rpc<SpendReport>("spend_report", { since, saving }),
+  usage: () => rpc<Usage[]>("usage"),
   priceTable: () => rpc<Record<string, Price>>("price_table"),
   aiInfo: (id: string) => rpc<AgentInfo>("ai_info", { id }),
   bots: () => rpc<Bot[]>("list_bots"),

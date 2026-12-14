@@ -23,6 +23,7 @@ use crate::settings::Settings;
 use crate::spend::{self, Spend, Sum};
 use crate::status::{self, HookEvent};
 use crate::store::Store;
+use crate::usage::{self, Limits, Usage};
 use crate::{git_diff, now_ms, worktree};
 
 /// Guards against bots that keep replying to each other forever.
@@ -61,6 +62,7 @@ pub enum HubEvent {
     Removed { id: String },
     Message { message: Box<Message> },
     Settings { settings: Box<Settings> },
+    Usage { usage: Vec<Usage> },
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -228,6 +230,8 @@ pub struct Hub {
     inner: Mutex<Inner>,
     store: Mutex<Store>,
     settings: Mutex<Settings>,
+    /// Plan limits, as the providers last reported them.
+    limits: Mutex<Limits>,
     listener: OnceLock<Listener>,
     server_url: OnceLock<String>,
     /// One automation starts at a time.
@@ -265,6 +269,7 @@ impl Hub {
         let settings = Settings::load(&config.data_dir);
         let hub = Arc::new(Hub {
             settings: Mutex::new(settings),
+            limits: Mutex::new(Limits::load(&config.data_dir)),
             config,
             cli,
             inner: Mutex::new(inner),
@@ -780,6 +785,7 @@ impl Hub {
                 effort: agent.effort.as_deref(),
                 resume,
                 cli: &self.cli,
+                cwd: Path::new(&agent.cwd),
                 data_dir: &self.config.data_dir,
             },
         )?;
@@ -1283,7 +1289,9 @@ impl Hub {
         };
         let mut scan = self.store.lock().unwrap().scan(id)?;
         let mut used = agent.spend;
-        spend::scan(&mut scan, &mut used, Path::new(transcript));
+        if let Some(usage) = spend::scan(&mut scan, &mut used, Path::new(transcript)) {
+            self.keep_limits(|limits| limits.read(usage));
+        }
         let total = spend::sum(&used, None, &self.settings().prices);
         self.update(id, |a| {
             a.spend = used;
@@ -1350,6 +1358,32 @@ impl Hub {
         report.bots = ranked(bots);
         report.tasks.sort_by(|a, b| b.sum.usd.total_cmp(&a.sum.usd));
         Ok(report)
+    }
+
+    // ----- plan limits -----
+
+    pub fn usage(&self) -> Vec<Usage> {
+        self.limits.lock().unwrap().all()
+    }
+
+    /// The `rate_limits` an agent's status line was given.
+    pub(crate) fn report_limits(&self, id: &str, rate_limits: &serde_json::Value) {
+        let windows = usage::claude_windows(rate_limits);
+        self.keep_limits(|limits| limits.report(id, windows, now_ms()));
+    }
+
+    fn keep_limits(&self, change: impl FnOnce(&mut Limits) -> bool) {
+        let usage = {
+            let mut limits = self.limits.lock().unwrap();
+            if !change(&mut limits) {
+                return;
+            }
+            if let Err(e) = limits.save(&self.config.data_dir) {
+                eprintln!("orpheus: {e:#}");
+            }
+            limits.all()
+        };
+        self.emit(HubEvent::Usage { usage });
     }
 
     // ----- hooks and messages -----

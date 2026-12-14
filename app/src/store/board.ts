@@ -1,5 +1,5 @@
 // Board rules without React, so they can be tested.
-import type { Agent, AgentKind, AgentState, HubEvent, Message, Sum, Tokens } from "../lib/ipc";
+import type { Agent, AgentKind, AgentState, HubEvent, LimitWindow, Message, Sum, Tokens, Usage } from "../lib/ipc";
 
 export type ColumnId = "turn" | "working" | "done" | "idle";
 
@@ -147,6 +147,58 @@ export const breakdown = (t: Tokens) =>
     `cache write ${compact(t.cache_write + t.cache_write_1h)}`,
   ].join(" · ");
 
+/** Share of a plan limit from which it is pointed out. */
+export const NEAR_LIMIT = 80;
+
+/** How a window stands: once its reset passes, the number read before is void. */
+export function limitState(w: LimitWindow, now: number): "reset" | "reached" | "near" | "ok" {
+  if (w.resets_at !== null && w.resets_at <= now) return "reset";
+  return w.used_percent >= 100 ? "reached" : w.used_percent >= NEAR_LIMIT ? "near" : "ok";
+}
+
+export const PROVIDERS: Record<Usage["provider"], string> = { claude: "Claude", codex: "Codex" };
+
+/**
+ * The windows to warn about, the worst first: full ones before near ones, then
+ * the full one that resets last, or the near one with the most used.
+ */
+export function limitWarnings(usage: Usage[], now: number) {
+  const found = usage.flatMap(({ provider, windows }) =>
+    windows.flatMap((window) => {
+      const state = limitState(window, now);
+      return state === "near" || state === "reached" ? [{ provider, window, state }] : [];
+    }),
+  );
+  // An unknown reset may be the furthest one.
+  const until = (w: LimitWindow) => w.resets_at ?? Number.MAX_SAFE_INTEGER;
+  return found.sort((a, b) => {
+    if (a.state !== b.state) return a.state === "reached" ? -1 : 1;
+    return a.state === "reached" ? until(b.window) - until(a.window) : b.window.used_percent - a.window.used_percent;
+  });
+}
+
+/** `14:00` today, with the weekday on another day. */
+export function clock(at: number, now: number): string {
+  const date = new Date(at);
+  const today = date.toDateString() === new Date(now).toDateString();
+  return date.toLocaleString("en-US", { weekday: today ? undefined : "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
+
+/**
+ * What a card says when the agent's plan has nothing left. A finished turn was
+ * not stopped by the limit, and a terminal has no plan.
+ */
+export function limitNote(agent: Agent, usage: Usage[], now: number): string | null {
+  if (agent.kind === "shell" || agent.state === "done") return null;
+  const windows = usage.find((u) => u.provider === agent.kind)?.windows ?? [];
+  const reached = windows.filter((w) => limitState(w, now) === "reached");
+  if (!reached.length) return null;
+  const name = PROVIDERS[agent.kind];
+  // Every window that is full has to reset.
+  const at = reached.every((w) => w.resets_at !== null) ? Math.max(...reached.map((w) => w.resets_at!)) : null;
+  return `${name} limit reached${at === null ? "" : ` · resets ${clock(at, now)}`}`;
+}
+
 export type Period = "today" | "7d" | "30d" | "all";
 
 /** First UTC hour of a period that starts at local midnight. */
@@ -239,6 +291,7 @@ export function formatReview(comments: Comment[]): string {
 export interface Data {
   agents: Record<string, Agent>;
   messages: Message[];
+  usage: Usage[];
 }
 
 export function reduce(data: Data, event: HubEvent): Data {
@@ -252,6 +305,8 @@ export function reduce(data: Data, event: HubEvent): Data {
     }
     case "settings":
       return data;
+    case "usage":
+      return { ...data, usage: event.usage };
     case "message":
       return data.messages.some((m) => m.id === event.message.id)
         ? data

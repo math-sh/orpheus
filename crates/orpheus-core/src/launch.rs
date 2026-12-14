@@ -6,6 +6,8 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
 use crate::agent::AgentKind;
+use crate::ai_info::Homes;
+use crate::status_line;
 
 pub struct Launch<'a> {
     pub kind: AgentKind,
@@ -24,6 +26,8 @@ pub struct Launch<'a> {
     pub resume: Option<&'a str>,
     /// Script the hooks and bots use to talk to Orpheus.
     pub cli: &'a Path,
+    /// Folder the agent runs in.
+    pub cwd: &'a Path,
     pub data_dir: &'a Path,
 }
 
@@ -176,7 +180,12 @@ pub fn claude_settings(cli: &Path, allow_messaging: bool) -> Value {
             (event.to_string(), entry)
         })
         .collect();
-    let mut settings = json!({ "hooks": hooks });
+    // Where Claude Code tells the plan limits. It runs the user's own one too.
+    let status = format!("{} statusline", shell_quote(&cli.to_string_lossy()));
+    let mut settings = json!({
+        "hooks": hooks,
+        "statusLine": { "type": "command", "command": status },
+    });
     if allow_messaging {
         // Without this every message between bots would stop on a permission request.
         settings["permissions"] = json!({ "allow": [
@@ -186,6 +195,17 @@ pub fn claude_settings(cli: &Path, allow_messaging: bool) -> Value {
             ] });
     }
     settings
+}
+
+/// How the user's status line is drawn and how often it runs.
+const STATUS_LINE_OPTIONS: [&str; 3] = ["padding", "refreshInterval", "hideVimModeIndicator"];
+
+fn keep_status_line_options(settings: &mut Value, user: &Value) {
+    for key in STATUS_LINE_OPTIONS {
+        if let Some(value) = user.get(key) {
+            settings["statusLine"][key] = value.clone();
+        }
+    }
 }
 
 /// Runs the command in `ORPHEUS_SETUP` in the agent's terminal, then becomes the
@@ -236,11 +256,12 @@ pub fn command(programs: &Programs, l: Launch<'_>) -> Result<(String, Vec<String
                 "claude-settings.json"
             };
             let path = l.data_dir.join(name);
-            std::fs::write(
-                &path,
-                serde_json::to_vec_pretty(&claude_settings(l.cli, team))?,
-            )
-            .context("writing the Claude settings")?;
+            let mut settings = claude_settings(l.cli, team);
+            if let Some(user) = status_line::of_user(&Homes::from_env().claude, l.cwd) {
+                keep_status_line_options(&mut settings, &user);
+            }
+            std::fs::write(&path, serde_json::to_vec_pretty(&settings)?)
+                .context("writing the Claude settings")?;
             args.push("--settings".into());
             args.push(path.to_string_lossy().into_owned());
             args.extend(l.resume.map(|id| format!("--resume={id}")));
@@ -306,6 +327,7 @@ mod tests {
                 effort: None,
                 resume: None,
                 cli: Path::new("/x/orpheus"),
+                cwd: dir.path(),
                 data_dir: dir.path(),
             };
             command(&Programs::default(), launch).unwrap().1.join(" ")
@@ -335,6 +357,7 @@ mod tests {
                 effort: None,
                 resume: None,
                 cli: Path::new("/x/orpheus"),
+                cwd: dir.path(),
                 data_dir: dir.path(),
             };
             command(&Programs::default(), launch).unwrap().1.join(" ")
@@ -355,6 +378,17 @@ mod tests {
             settings["permissions"]["allow"]
                 .to_string()
                 .contains("orpheus worker")
+        );
+    }
+
+    #[test]
+    fn the_status_line_keeps_how_the_user_draws_theirs() {
+        let mut settings = claude_settings(Path::new("/x/orpheus"), false);
+        let user = json!({"type": "command", "command": "mine", "padding": 2});
+        keep_status_line_options(&mut settings, &user);
+        assert_eq!(
+            settings["statusLine"],
+            json!({"type": "command", "command": "'/x/orpheus' statusline", "padding": 2})
         );
     }
 }
