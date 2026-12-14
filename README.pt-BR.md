@@ -2,17 +2,17 @@
 
 # Orpheus
 
-[![Licença: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Plataforma: Linux](https://img.shields.io/badge/platform-Linux-informational)](#instalação)
+[![Licença: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Plataforma: Linux | macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-informational)](#instalação)
 
 _Entre em cena quando for a sua vez._
 
-O Orpheus é um ambiente de trabalho gratuito e de código aberto para agentes de IA que programam, no Linux. Cada tarefa roda o Claude Code, o Codex ou um terminal comum, numa worktree do git própria se você quiser. Um quadro kanban mostra quais estão esperando por você, os bots que você cria conversam entre si, e os agentes continuam rodando quando você fecha a janela.
+O Orpheus é um ambiente de trabalho gratuito e de código aberto para agentes de IA que programam, no Linux e no macOS. Cada tarefa roda o Claude Code, o Codex ou um terminal comum, numa worktree do git própria se você quiser. Um quadro kanban mostra quais estão esperando por você, os bots que você cria conversam entre si, e os agentes continuam rodando quando você fecha a janela.
 
-> Em estágio inicial, só para Linux.
+> Em estágio inicial. Linux e macOS; ainda não há versão para Windows.
 
 [English](README.md) · **Português**
 
-[Compilar do código](#instalação) · [Guia do usuário](docs/guide.pt-BR.md) · [Roadmap (em inglês)](ROADMAP.md)
+[Baixar](https://github.com/nahtanpng/orpheus/releases/latest) · [Guia do usuário](docs/guide.pt-BR.md) · [Roadmap (em inglês)](ROADMAP.md)
 
 ![O quadro do Orpheus com tarefas fictícias nas colunas Your turn, Working, Done e Idle](docs/images/board.png)
 
@@ -30,12 +30,24 @@ A interface do app é em inglês; por isso, os nomes de botões e telas aparecem
 
 ## Instalação
 
-Ainda não há releases nem pacotes publicados, então compile o Orpheus a partir do código. Você precisa de:
+Baixe o Orpheus do [último release](https://github.com/nahtanpng/orpheus/releases/latest):
 
-- Linux com as [dependências de sistema do Tauri](https://tauri.app/start/prerequisites/)
-- Um toolchain Rust stable recente (edição 2024) e Node.js 22.12 ou mais recente
-- `git`, além do [Claude Code](https://docs.claude.com/en/docs/claude-code) e/ou do [Codex](https://github.com/openai/codex) no seu `PATH`
-- Opcional: [`gh`](https://cli.github.com/) para issues e pull requests, `libayatana-appindicator` para o ícone na bandeja
+| Sistema | Arquivo |
+|---|---|
+| Linux (x86-64) | `.AppImage`, `.deb` ou `.rpm` |
+| macOS, Apple Silicon | `_aarch64.dmg` |
+| macOS, Intel | `_x64.dmg` |
+
+- **AppImage:** dê permissão de execução (`chmod +x Orpheus_*.AppImage`) e rode.
+- **macOS:** arraste o Orpheus para Aplicativos. Ele ainda não é assinado pela Apple, então na primeira vez o macOS bloqueia: vá em **Ajustes do Sistema → Privacidade e Segurança** e escolha **Abrir Mesmo Assim**.
+
+O Orpheus se atualiza sozinho: versões novas são baixadas em segundo plano e instaladas quando você reinicia.
+
+Você também precisa do `git` e do [Claude Code](https://docs.claude.com/en/docs/claude-code) e/ou do [Codex](https://github.com/openai/codex) no seu `PATH`. Opcional: [`gh`](https://cli.github.com/) para issues e pull requests e, no Linux, `libayatana-appindicator` para o ícone na bandeja.
+
+### Compilar do código
+
+Você precisa das [dependências de sistema do Tauri](https://tauri.app/start/prerequisites/), de um toolchain Rust stable recente (edição 2024) e do Node.js 22.12 ou mais recente.
 
 ```sh
 git clone https://github.com/nahtanpng/orpheus.git
@@ -45,7 +57,7 @@ npm run tauri build -- --no-bundle
 ../target/release/orpheus-app
 ```
 
-Veja a configuração inicial, as atualizações e onde os seus dados ficam no [guia de instalação](docs/guide.pt-BR.md#instalação).
+Uma build do código não se atualiza sozinha. Veja a configuração inicial, as atualizações e onde os seus dados ficam no [guia de instalação](docs/guide.pt-BR.md#instalação).
 
 ## Documentação
 

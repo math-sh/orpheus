@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/* The colors of design/tokens.css. Amber (turn) only means "your turn". */
+@theme {
+  --color-bg: #0a0a0a;
+  --color-s1: #111111;
+  --color-s2: #171717;
+  --color-s3: #202020;
+  --color-sunken: #080808;
+  --color-line: #262626;
+  --color-line2: #3a3a3a;
+  --color-text: #ededed;
+  --color-muted: #a1a1a1;
+  --color-faint: #8a8a8a;
+  --color-code: #d4d4d4;
+  --color-turn: #ff8a3d;
+  --color-turn-ink: #1a0d00;
+  --color-done: #5fd38d;
+
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+}
+
+/* Hero: every layer covers the whole scene and animates on its own. */
+.hx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.hn {
+  position: absolute;
+  width: 0.695%;
+  height: auto;
+  image-rendering: pixelated;
+  opacity: 0;
+  animation: hnote 4.8s steps(24) infinite;
+}
+.hfilo { position: absolute; inset: 0; animation: hbob 1.2s steps(1) infinite; }
+.hsing { animation: hsing 4.8s steps(1) infinite; }
+.hshut { opacity: 0; animation: hshut 4.8s steps(1) infinite; }
+.hstr { animation: hstr-a 2.4s steps(1) infinite; }
+.hbend { opacity: 0; animation: hstr-b 2.4s steps(1) infinite; }
+.hring { opacity: 0.35; animation: hring 2.4s ease-out infinite; }
+.htw { animation: htw 3.2s steps(4) infinite; }
+
+@keyframes hnote {
+  0% { opacity: 0; transform: translateY(60%); }
+  15% { opacity: 1; }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-260%); }
+}
+@keyframes hbob {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-0.64%); }
+}
+@keyframes hsing { 0% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes hshut { 0% { opacity: 0; } 75% { opacity: 1; } }
+@keyframes hstr-a { 0% { opacity: 1; } 5% { opacity: 0; } 10% { opacity: 1; } 15% { opacity: 0; } 20% { opacity: 1; } }
+@keyframes hstr-b { 0% { opacity: 0; } 5% { opacity: 1; } 10% { opacity: 0; } 15% { opacity: 1; } 20% { opacity: 0; } }
+@keyframes hring { 0% { opacity: 0.25; } 15% { opacity: 1; } 60% { opacity: 0.25; } }
+@keyframes htw { 50% { opacity: 0.15; } }
+
+/* Page motion. */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; transition-delay: var(--delay); }
+.reveal[data-seen] { opacity: 1; transform: none; }
+.rise { animation: rise 0.7s ease-out backwards; }
+.slide { animation: rise 0.45s ease-out backwards; }
+.asking { animation: rise 0.45s ease-out backwards, asking 1.8s ease-in-out 0.45s infinite; }
+.spinner { width: 10px; height: 10px; flex: none; border: 1.5px solid var(--color-line2); border-top-color: var(--color-text); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.fill { animation: fill 2s linear forwards; transform-origin: left; }
+.drop { position: absolute; left: -2.5px; width: 6px; height: 6px; background: var(--color-text); animation: drop 0.9s steps(8) forwards; }
+.hop { animation: hop 2.4s steps(1) infinite; }
+.breathe { animation: breathe 3.2s ease-in-out infinite; transform-origin: bottom; }
+.zzz { position: absolute; top: 18px; right: -6px; opacity: 0; font-family: var(--font-mono); font-size: 14px; color: var(--color-muted); animation: zzz 3s linear infinite; }
+.line { opacity: 0; transform: translateX(-8px); transition: opacity 0.3s, transform 0.3s; }
+.line[data-seen] { opacity: 1; transform: none; }
+.cursor { display: inline-block; width: 0.6em; height: 1.1em; margin-left: 0.4em; vertical-align: text-bottom; background: var(--color-code); animation: blink 1s steps(1) infinite; }
+details[open] > p { animation: rise 0.3s ease-out; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes asking { 0%, 100% { box-shadow: 0 0 0 3px #ff8a3d1f; } 50% { box-shadow: 0 0 0 7px #ff8a3d30; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes drop { from { top: 0; } to { top: calc(100% - 6px); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 8% { transform: translateY(-6px); } 16% { transform: translateY(0); } }
+@keyframes breathe { 50% { transform: scaleY(0.96); } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(18px, -40px); } }
+@keyframes blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .line { opacity: 1; transform: none; transition: none; }
+  .rise, .slide, .asking, .spinner, .fill, .drop, .hop, .breathe, .zzz, .cursor, details[open] > p { animation: none; }
+  .asking { box-shadow: 0 0 0 3px #ff8a3d1f; }
+  html { scroll-behavior: auto; }
+  .hn, .hfilo, .hsing, .hshut, .hstr, .hbend, .hring, .htw { animation: none; }
+}
+
+/* The fixed navbar is taller on phones, where the links take a second row. */
+@media (width < 48rem) {
+  section[id] { scroll-margin-top: 1rem; }
+}

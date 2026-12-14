@@ -16,7 +16,7 @@
 
 ## Installation
 
-There are no published releases yet: [build Orpheus from source](../README.md#installation). Run the built program, `target/release/orpheus-app`, from where it is, or copy it to a folder of your choice.
+Download the package for your system from the [latest release](https://github.com/nahtanpng/orpheus/releases/latest); see [which file to take](../README.md#installation). You can also [build Orpheus from source](../README.md#build-from-source).
 
 ### First launch
 
@@ -30,7 +30,9 @@ There are no built-in bots: create yours on the Bots screen.
 
 ### Updates
 
-Orpheus doesn't update itself. Pull the repository and build again. If agents are still running on the previous version, Orpheus says so: use “Quit and stop agents” in the tray when they finish, then open it again.
+Installed from a release, Orpheus looks for a new version when it opens and every 6 hours, downloads it in the background and shows “Restart to update” in the sidebar. Nothing restarts until you click it. A `.deb` or `.rpm` install asks for your password. A build from source doesn't update itself: pull the repository and build again.
+
+Updating doesn't stop agents. If some are still running on the previous version, Orpheus says so: use “Quit and stop agents” in the tray when they finish, then open it again.
 
 ## Usage
 
@@ -140,7 +142,8 @@ Codex runs only the hooks you have trusted. Trust the Orpheus hooks when Codex a
 
 ## Limitations
 
-- Linux only: no Windows or macOS builds.
+- Linux (x86-64) and macOS only: no Windows build.
+- The macOS app isn't signed by Apple, so it has to be allowed by hand the first time.
 - Agents don't survive a reboot (their conversations can be resumed).
 - Claude Code and Codex are the only supported agents.
 - There is no mobile app.

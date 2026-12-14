@@ -71,10 +71,15 @@ pub fn open_url(url: String) -> Reply<()> {
     if !url.starts_with("https://") {
         return Err("only https links can be opened".into());
     }
-    let mut child = std::process::Command::new("xdg-open")
+    const OPENER: &str = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(OPENER)
         .arg(url)
         .spawn()
-        .map_err(|e| format!("running xdg-open: {e}"))?;
+        .map_err(|e| format!("running {OPENER}: {e}"))?;
     std::thread::spawn(move || child.wait());
     Ok(())
 }

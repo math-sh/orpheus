@@ -18,7 +18,7 @@ A interface do app é em inglês; por isso, os nomes de botões e telas aparecem
 
 ## Instalação
 
-Ainda não há releases publicadas: [compile o Orpheus a partir do código](../README.pt-BR.md#instalação). Rode o programa gerado, `target/release/orpheus-app`, de onde ele está, ou copie-o para a pasta que preferir.
+Baixe o pacote do seu sistema no [último release](https://github.com/nahtanpng/orpheus/releases/latest); veja [qual arquivo pegar](../README.pt-BR.md#instalação). Você também pode [compilar o Orpheus do código](../README.pt-BR.md#compilar-do-código).
 
 ### Primeira abertura
 
@@ -32,7 +32,9 @@ Não há bots prontos: crie os seus na tela Bots.
 
 ### Atualizações
 
-O Orpheus não se atualiza sozinho. Atualize o repositório e compile de novo. Se ainda houver agentes rodando na versão anterior, o Orpheus avisa: quando terminarem, use “Quit and stop agents” na bandeja e abra o app de novo.
+Instalado a partir de um release, o Orpheus procura uma versão nova quando abre e a cada 6 horas, baixa em segundo plano e mostra “Restart to update” na barra lateral. Nada reinicia até você clicar. Instalado por `.deb` ou `.rpm`, ele pede a sua senha. Uma build do código não se atualiza sozinha: atualize o repositório e compile de novo.
+
+A atualização não para os agentes. Se ainda houver agentes rodando na versão anterior, o Orpheus avisa: quando terminarem, use “Quit and stop agents” na bandeja e abra o app de novo.
 
 ## Uso
 
@@ -142,7 +144,8 @@ O Codex só roda os hooks em que você confiou. Confie nos hooks do Orpheus quan
 
 ## Limitações
 
-- Só Linux: não há versões para Windows ou macOS.
+- Só Linux (x86-64) e macOS: não há versão para Windows.
+- O app de macOS não é assinado pela Apple, então precisa ser liberado à mão na primeira vez.
 - Os agentes não sobrevivem a um reinício do computador (as conversas podem ser retomadas).
 - Claude Code e Codex são os únicos agentes suportados.
 - Não há app para celular.

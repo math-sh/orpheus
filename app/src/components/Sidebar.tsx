@@ -8,6 +8,7 @@ import { bindings } from "../store/shortcuts";
 import { baseName, columnOf, sessionsOf, STATE_NAMES, nested } from "../store/board";
 import { LimitChip } from "./LimitChip";
 import { Logo } from "./Sprite";
+import { UpdateButton } from "./UpdateButton";
 
 /** Picks a folder and registers it as a project. */
 export async function addProject(): Promise<string | null> {
@@ -133,6 +134,7 @@ export function Sidebar() {
       <button className={`nav ${view.name === "settings" ? "on" : ""}`} style={{ marginTop: "auto", flex: "none" }} onClick={() => open({ name: "settings" })}>
         <Settings size={16} />Settings
       </button>
+      <UpdateButton />
       <LimitChip />
       <div style={{ marginTop: -12, flex: "none", display: "flex", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, border: "1px solid var(--line)", background: "var(--s1)" }}>
         <span className={`dot ${working > 0 ? "working" : "idle"}`} />

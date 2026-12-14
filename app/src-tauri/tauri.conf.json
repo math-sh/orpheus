@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Orpheus",
-  "version": "0.1.0",
   "identifier": "dev.orpheus.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -16,5 +15,16 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
-  "bundle": { "active": true, "targets": ["appimage", "deb"], "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb", "rpm", "app", "dmg"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"],
+    "macOS": { "signingIdentity": "-" }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc4REQ1NTE5QzU5QUU1QUQKUldTdDVackZHVlhkZUY0WWl5WVhkSDEwTjFLSkJDc2JoaEtISjBlU1Z4Mm81dEpnYitxblBSWmEK",
+      "endpoints": ["https://github.com/nahtanpng/orpheus/releases/latest/download/latest.json"]
+    }
+  }
 }

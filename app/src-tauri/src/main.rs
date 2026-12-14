@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod env;
 mod tray;
+mod update;
 
 use std::collections::HashMap;
 use std::os::unix::process::CommandExt;
@@ -31,6 +33,7 @@ fn main() {
         std::process::exit(orpheus_cli::run(args));
     }
     if args.get(1).is_some_and(|a| a == "daemon") {
+        env::prepare_daemon();
         if let Err(e) = config().and_then(daemon::serve) {
             eprintln!("orpheus daemon: {e:#}");
             std::process::exit(1);
@@ -46,6 +49,8 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Pending::default())
         .invoke_handler(tauri::generate_handler![
             commands::rpc,
             commands::daemon_outdated,
@@ -54,6 +59,8 @@ fn main() {
             commands::pty_detach,
             commands::pty_input,
             commands::save_attachment,
+            update::update_ready,
+            update::install_update,
         ])
         .setup(|app| {
             let data_dir = config()?.data_dir;
@@ -63,6 +70,7 @@ fn main() {
             app.manage(Daemon::new(client, outdated, data_dir.clone()));
             let tray = tray::create(app.handle());
             forward_events(app.handle().clone(), data_dir, events, tray);
+            update::watch(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -125,7 +133,13 @@ fn spawn_daemon(data_dir: &Path) -> Result<()> {
         .create(true)
         .append(true)
         .open(data_dir.join("daemon.log"))?;
-    let mut command = Command::new(std::env::current_exe()?);
+    // From the AppImage file, so the daemon has a mount of its own that stays
+    // after the app closes or is updated.
+    let program = match env::appimage() {
+        Some(file) => file,
+        None => std::env::current_exe()?,
+    };
+    let mut command = Command::new(program);
     command
         .arg("daemon")
         .stdin(Stdio::null())

@@ -5,3 +5,4 @@
 - Fonts: `@fontsource-variable/instrument-sans` (interface) and `@fontsource/jetbrains-mono` (anything coming from the terminal).
 - Action icons: `lucide-react`. Pixel art only for the brand, avatars, mascot and empty states, at integer multiples.
 - `sprites/logo*.svg` 15×16 lyre (resting and lit); `sprites/filo*.svg` 23×21 mascot; `sprites/avatars/` 16×16 gallery; `sprites/icon-*.svg` app and tray icons.
+- `hero/generate.py` draws the animated hero of the landing page (`site/`).

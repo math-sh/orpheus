@@ -1087,9 +1087,15 @@ fn a_failed_setup_shows_on_the_card_and_stops_with_the_agent() {
 
     until(|| std::fs::read_to_string(&child).is_ok_and(|s| s.ends_with('\n')));
     let pid = std::fs::read_to_string(&child).unwrap();
-    let status = format!("/proc/{}/status", pid.trim());
     f.hub.kill_agent(&agent.id);
-    until(|| std::fs::read_to_string(&status).map_or(true, |s| s.contains("State:\tZ")));
+    // Gone, or a zombie waiting to be reaped. `ps` also works on macOS.
+    until(|| {
+        let ps = std::process::Command::new("ps")
+            .args(["-o", "stat=", "-p", pid.trim()])
+            .output()
+            .unwrap();
+        !ps.status.success() || ps.stdout.trim_ascii_start().starts_with(b"Z")
+    });
 }
 
 fn script(path: &Path, text: &str) {
