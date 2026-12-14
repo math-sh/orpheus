@@ -156,6 +156,27 @@ export function limitState(w: LimitWindow, now: number): "reset" | "reached" | "
   return w.used_percent >= 100 ? "reached" : w.used_percent >= NEAR_LIMIT ? "near" : "ok";
 }
 
+export const PROVIDERS: Record<Usage["provider"], string> = { claude: "Claude", codex: "Codex" };
+
+/**
+ * The windows to warn about, the worst first: full ones before near ones, then
+ * the full one that resets last, or the near one with the most used.
+ */
+export function limitWarnings(usage: Usage[], now: number) {
+  const found = usage.flatMap(({ provider, windows }) =>
+    windows.flatMap((window) => {
+      const state = limitState(window, now);
+      return state === "near" || state === "reached" ? [{ provider, window, state }] : [];
+    }),
+  );
+  // An unknown reset may be the furthest one.
+  const until = (w: LimitWindow) => w.resets_at ?? Number.MAX_SAFE_INTEGER;
+  return found.sort((a, b) => {
+    if (a.state !== b.state) return a.state === "reached" ? -1 : 1;
+    return a.state === "reached" ? until(b.window) - until(a.window) : b.window.used_percent - a.window.used_percent;
+  });
+}
+
 /** `14:00` today, with the weekday on another day. */
 export function clock(at: number, now: number): string {
   const date = new Date(at);
@@ -172,7 +193,7 @@ export function limitNote(agent: Agent, usage: Usage[], now: number): string | n
   const windows = usage.find((u) => u.provider === agent.kind)?.windows ?? [];
   const reached = windows.filter((w) => limitState(w, now) === "reached");
   if (!reached.length) return null;
-  const name = agent.kind === "claude" ? "Claude" : "Codex";
+  const name = PROVIDERS[agent.kind];
   // Every window that is full has to reset.
   const at = reached.every((w) => w.resets_at !== null) ? Math.max(...reached.map((w) => w.resets_at!)) : null;
   return `${name} limit reached${at === null ? "" : ` · resets ${clock(at, now)}`}`;

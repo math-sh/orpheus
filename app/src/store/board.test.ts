@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, AgentState } from "../lib/ipc";
-import { elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText, limitNote, limitState } from "./board";
+import { elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText, limitNote, limitState, limitWarnings } from "./board";
 
 const agent = (id: string, state: AgentState, since: number, title = id) =>
   ({ id, state, state_since: since, title, kind: "claude", bot: null, project: "/p", branch: null }) as Agent;
@@ -157,5 +157,21 @@ describe("plan limits", () => {
     expect(limitNote(card({ kind: "codex" }), full, now)).toBeNull();
     expect(limitNote(card({}), usage(window(99, now + hour)), now)).toBeNull();
     expect(limitNote(card({}), usage(window(100, null)), now)).toBe("Claude limit reached");
+  });
+
+  it("warns about the worst window first", () => {
+    const named = (label: string, used_percent: number, resets_at: number | null) => ({ label, used_percent, resets_at });
+    const of = (provider: "claude" | "codex", ...windows: ReturnType<typeof named>[]) => ({ provider, windows, updated_at: now });
+    const picked = (...all: ReturnType<typeof of>[]) => limitWarnings(all, now).map((w) => `${w.provider} ${w.window.label} ${w.state}`);
+
+    expect(picked(of("claude", named("5-hour", 79, now + hour), named("Weekly", 100, now - 1)))).toEqual([]);
+    expect(picked(of("claude", named("5-hour", 81, now + hour)), of("codex", named("Weekly", 95, now + hour)))).toEqual([
+      "codex Weekly near",
+      "claude 5-hour near",
+    ]);
+    // A full window comes before a near one, and the last to reset before the rest.
+    expect(
+      picked(of("claude", named("5-hour", 100, now + hour), named("Weekly", 99, now + hour)), of("codex", named("Weekly", 100, now + 9 * hour))),
+    ).toEqual(["codex Weekly reached", "claude 5-hour reached", "claude Weekly near"]);
   });
 });

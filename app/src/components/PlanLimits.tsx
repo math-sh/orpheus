@@ -1,16 +1,12 @@
-import { useEffect, useState } from "react";
+import { useNow } from "../lib/useNow";
 import { useApp } from "../store/app";
-import { clock, elapsed, limitState } from "../store/board";
+import { clock, elapsed, limitState, PROVIDERS } from "../store/board";
 
 const CHIPS = { near: "Near limit", reached: "Limit reached" };
 
 export function PlanLimits() {
   const usage = useApp((s) => s.usage);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow(30_000);
   const providers = [...usage].sort((a, b) => a.provider.localeCompare(b.provider));
 
   return (
@@ -20,7 +16,7 @@ export function PlanLimits() {
         <span className="meta">Nothing reported yet. The numbers arrive with an agent's answers, on a Claude or ChatGPT plan.</span>
       )}
       {providers.map((u) => {
-        const name = u.provider === "claude" ? "Claude" : "Codex";
+        const name = PROVIDERS[u.provider];
         const age = elapsed(u.updated_at, now);
         return (
           <div key={u.provider} className="botcard" style={{ borderStyle: "solid", borderWidth: 1, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
@@ -30,7 +26,7 @@ export function PlanLimits() {
             </span>
             {u.windows.map((w) => {
               const state = limitState(w, now);
-              const used = state === "reset" ? 0 : Math.round(w.used_percent);
+              const used = state === "reset" ? 0 : Math.floor(w.used_percent);
               return (
                 <div key={w.label} className={`limit ${state}`}>
                   <span style={{ width: 90 }}>{w.label}</span>
