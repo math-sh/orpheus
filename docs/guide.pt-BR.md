@@ -1,0 +1,158 @@
+# Guia do usuário do Orpheus
+
+[English](guide.md) · **Português** · [Voltar ao README](../README.pt-BR.md)
+
+A interface do app é em inglês; por isso, os nomes de botões e telas aparecem aqui como estão nela.
+
+## Recursos
+
+- **Quadro:** Cartões em Your turn (sua vez), Working (trabalhando), Done (pronto) e Idle (parado). Um coordenador e seus workers dividem um cartão, assim como os agentes de uma disputa.
+- **Agentes:** Claude Code, Codex e um terminal comum, cada um na pasta do projeto ou numa worktree do git própria.
+- **Revisão:** Um diff com comentários por linha, pull requests, checks e comentários de revisão, e merge.
+- **Bots:** Agentes que você define, com instruções e memória próprias, que trocam mensagens.
+- **Equipes:** Coordenadores com workers, e disputas entre 2 a 4 agentes.
+- **Automações:** Prompts que rodam num horário marcado.
+- **Gasto:** Gasto estimado, limites do plano e um modo que economiza tokens.
+
+![Uma tarefa concluída, com o terminal do agente ao lado do diff, com dados fictícios](images/review.png)
+
+## Instalação
+
+Ainda não há releases publicadas: [compile o Orpheus a partir do código](../README.pt-BR.md#instalação). Rode o programa gerado, `target/release/orpheus-app`, de onde ele está, ou copie-o para a pasta que preferir.
+
+### Primeira abertura
+
+1. **Add a project:** escolha uma pasta com um repositório git.
+2. **Create a task:** descreva o que você quer, e o agente começa num branch separado.
+3. **Answer when it lights up:** quando um agente precisa de você, a corda da lira fica âmbar.
+
+O Codex pede que você revise os hooks que ainda não viu: escolha confiar neles na primeira vez, ou os estados e as perguntas dele não chegam ao cartão.
+
+Não há bots prontos: crie os seus na tela Bots.
+
+### Atualizações
+
+O Orpheus não se atualiza sozinho. Atualize o repositório e compile de novo. Se ainda houver agentes rodando na versão anterior, o Orpheus avisa: quando terminarem, use “Quit and stop agents” na bandeja e abra o app de novo.
+
+## Uso
+
+### Novas tarefas
+
+- Numa tarefa nova, o agente, o modelo, o esforço, o modo e o branch base são listas abaixo do prompt. A worktree parte do branch principal do repositório (o que `origin/HEAD` aponta, senão `main` ou `master`), seja qual for o branch em uso; branches já mesclados, apagados no remoto ou parados há 30 dias ficam em “older branches”. O nome proposto para o branch novo pode ser editado.
+- As listas de modelos, na tarefa nova e em Settings, vêm da CLI instalada (`codex debug models`, e um pedido `list_models` ao Claude Code, que não gasta um turno da API), com uma lista embutida para quando não dá para perguntar. Dá para digitar um nome quando a busca não encontra nada.
+- "From an issue" preenche o prompt com uma issue aberta do projeto (pelo `gh`), nomeia o branch `issue-<n>-<título>` e faz o pull request fechá-la.
+- Arquivos soltos no prompt de uma tarefa nova ou no terminal de um agente viram caminhos escritos ali; uma imagem colada é salva antes em `attachments/`, na pasta de dados. No terminal de um agente, `Ctrl V` cola; um terminal comum deixa essa tecla para o programa que roda nele, então cole com `Ctrl Shift V`. O Claude pode pedir permissão antes de ler um arquivo fora da pasta da tarefa.
+
+### Estados e perguntas
+
+- Os estados dos agentes vêm dos hooks do próprio agente, passados por `--settings` (Claude) ou `-c` (Codex), então a sua configuração de usuário nunca é alterada.
+- Os pedidos de permissão e as perguntas do Claude podem ser respondidos no cartão ou na tela do agente, e o diálogo do terminal continua funcionando. Na tela do agente, “Deny with a note…” e “Answer with a note…” devolvem um texto seu.
+- Os pedidos de permissão do Codex também podem ser respondidos ali. O Codex só mostra o diálogo dele depois de "Answer in terminal". Terminais comuns só são respondidos no terminal.
+- Uma conversa encerrada pode ser retomada pelo cartão.
+
+### A tela do agente
+
+- A tela do agente é o terminal: você escreve no prompt do próprio agente (uma tarefa do Claude também pode ser vista como chat, abaixo). Uma barra lateral à direita tem as abas Info, Diff e PR. Arraste a borda para redimensioná-la (o diff guarda uma largura própria), “Expand” dá ao diff a tela inteira, e numa janela com menos de uns 1100 px a barra abre por cima do terminal. Uma tarefa de terminal comum só tem Info.
+- Uma tarefa do Claude tem um alternador "Chat | Terminal", lembrado para todas; o padrão é o terminal. O chat é a mesma sessão: é lido da transcrição do Claude e o que você envia é digitado no terminal, então as respostas chegam inteiras, não palavra por palavra. Cada ferramenta ocupa uma linha (clique para ver a saída), as edições levam à aba Diff, os subagentes abrem à parte, e permissões e perguntas são respondidas ali. Login, confiança na pasta, aprovação de plano, perguntas múltiplas e menus continuam no terminal; o chat avisa quando está esperando lá. Uma mensagem enviada enquanto o Claude trabalha fica na fila do próprio Claude, e Stop (`Esc`) interrompe o turno. Uma tarefa encerrada mantém a conversa inteira, mesmo depois de o daemon reiniciar, e enviar uma mensagem a retoma; abrir a tarefa nunca retoma.
+- A aba Info mostra a pasta, o branch e o gasto da tarefa, o coordenador, os workers e as mensagens entre bots, além dos arquivos de memória, do contexto em uso, das regras, skills, servidores MCP e hooks que moldam o agente. Ela só os lê, e nunca mostra argumentos, variáveis de ambiente ou cabeçalhos de MCP. Skills, servidores e hooks que vêm de plugins não são listados.
+
+### Revisão, pull requests e merge
+
+- Os comentários deixados no diff são enviados ao agente como uma instrução só.
+- A aba PR de uma tarefa com worktree lista os checks do pull request e os comentários de revisão não resolvidos, lidos com o `gh`. O que você escolher é enviado como uma instrução só, com o final de cada log do GitHub Actions que falhou, e um agente que já saiu é retomado para recebê-la. Comentários de quem não é colaborador começam desmarcados.
+- "Approve and merge" usa `gh pr merge` quando há um pull request aberto. Senão, roda `git merge --no-ff` no branch de onde a worktree foi criada, e aborta o merge se houver conflito.
+- Com "Auto-fix CI" ligado (por tarefa, ou para tarefas novas em Settings), o GitHub é consultado a cada 3 minutos (dá para mudar em Settings), e os checks que falharam e os comentários novos de colaboradores vão para o agente quando ele está livre e todos os checks terminaram. Ele para depois de 3 rodadas, ou quando o pull request é mesclado ou fechado. Um agente que já saiu é deixado em paz.
+
+### Coordenadores e disputas
+
+- Um coordenador (“Coordinate” numa tarefa nova) divide a tarefa entre agentes workers com `orpheus worker` e encerra o turno. Cada worker reporta uma vez com `orpheus worker done`, o que acorda o coordenador; um worker que sai, fica calado, espera 10 minutos por uma resposta ou passa 30 minutos sem imprimir nada no meio do turno também o acorda (os dois tempos podem ser mudados em Settings). Os workers usam a pasta dele ou ganham um branch próprio, no máximo 4 ao mesmo tempo (2 economizando tokens).
+- Uma disputa dá a mesma tarefa a 2 a 4 agentes (2 economizando tokens), cada um no seu branch `race/`. Escolher um para e arquiva os outros e remove as worktrees deles; os branches ficam.
+
+### Automações
+
+As automações rodam um prompt num horário (de hora em hora, diário, dias úteis, semanal ou cron, no horário do computador), enquanto o daemon estiver de pé. Um comando de verificação opcional pula a execução quando falha. A execução também é pulada enquanto a anterior ainda trabalha ou o limite de agentes foi atingido; uma já concluída é parada para abrir espaço, e o cartão dela pode ser retomado. Uma execução perdida por menos de 30 minutos acontece quando o daemon inicia. Os comandos do `.orpheus.toml` do projeto precisam já ter sido aprovados.
+
+### Gasto e limites
+
+- O gasto é lido das transcrições no fim de cada turno, subagentes incluídos. Os valores são estimativas pelos preços de tabela, que você pode mudar em Settings; uma assinatura não é cobrada por token.
+- "Plan limits", na tela Spend, mostra quanto dos limites dos planos do Claude e do Codex foi usado e quando cada janela reinicia, com um aviso a partir de 80% ali e na barra lateral; em 100%, os cartões dos agentes parados dizem quando. Os números são os que os agentes recebem junto das respostas: o Claude Code os entrega a uma status line que o Orpheus configura (planos Pro e Max do claude.ai; a sua continua rodando e é a que aparece), e o Codex os escreve nas transcrições, lidas no fim de cada turno. Nenhuma credencial é lida.
+- "Save tokens" (por tarefa, ou como padrão em Settings) escolhe um modelo e um esforço mais baratos, pede respostas curtas e limita as mensagens entre bots. Ligado como padrão, menos agentes podem rodar ao mesmo tempo. A tela Spend pode filtrar para comparar os dois.
+
+## Bots e mensagens
+
+Cada bot fica em `~/.orpheus/bots/<nome>/` (`bot.json`, `SOUL.md`, `MEMORY.md`). Apagar um bot move a pasta dele para `~/.orpheus/deleted-bots/`.
+
+De dentro de um agente:
+
+```sh
+orpheus send --to bot:<nome> --type question --subject "..." --body "..."
+orpheus send --to bot:<nome> --type handoff --worktree meu-branch --body-file PLAN.md
+orpheus ls
+```
+
+## Atalhos de teclado
+
+| Teclas | Ação |
+|---|---|
+| `Ctrl N` | nova tarefa |
+| `Ctrl K` | buscar |
+| `Alt N` | ir para o agente que espera há mais tempo |
+| `Alt B` | quadro |
+| `Alt A` | automações |
+| `Ctrl Shift B` | mostrar ou esconder a barra lateral do agente |
+
+Eles podem ser mudados em Settings.
+
+## Daemon em segundo plano
+
+- Os agentes rodam num daemon em segundo plano (`orpheus-app daemon`), iniciado pelo app e acessado por `orpheus.sock` na pasta de dados. O log dele é o `daemon.log`, ao lado.
+- "Quit" na bandeja, ou fechar a janela, deixa os agentes rodando. "Quit and stop agents" encerra os agentes e o daemon. As notificações só aparecem com o app aberto.
+
+## Configuração
+
+### Onde as coisas ficam
+
+- As worktrees ficam em `~/.orpheus/worktrees/` (configurável em Settings), os bots em `~/.orpheus/bots/`, e o banco de dados e as configurações em `~/.local/share/orpheus/`.
+- `ORPHEUS_HOME=<pasta>` mantém tudo dentro de uma pasta só.
+
+### Preparação do projeto: `.orpheus.toml`
+
+Um `.orpheus.toml` na raiz do projeto prepara cada worktree nova. Os comandos dele só rodam depois que você os aprova na tela New task, e de novo se mudarem. `setup` roda no terminal da tarefa antes do agente; se falhar, Enter tenta de novo, e `s` seguido de Enter inicia o agente sem ele. `archive` roda antes de a worktree ser removida. Os caminhos em `shared` são ligados por link ao checkout principal e os arquivos em `copy` são copiados, todos eles ignorados pelo git:
+
+```toml
+setup = "npm install"
+archive = "docker compose down"
+shared = ["node_modules"]
+copy = [".env"]
+```
+
+## Solução de problemas
+
+### O app não abre
+
+Se o Orpheus avisar que o daemon não iniciou, veja o `daemon.log` na pasta de dados.
+
+### Sem ícone na bandeja
+
+Sem a `libayatana-appindicator`, o app roda sem ícone na bandeja. Instale-a e abra o Orpheus de novo.
+
+### Os cartões do Codex não mudam de estado
+
+O Codex só roda os hooks em que você confiou. Confie nos hooks do Orpheus quando ele pedir que você os revise.
+
+## Limitações
+
+- Só Linux: não há versões para Windows ou macOS.
+- Os agentes não sobrevivem a um reinício do computador (as conversas podem ser retomadas).
+- Claude Code e Codex são os únicos agentes suportados.
+- Não há app para celular.
+
+Veja o [roadmap](../ROADMAP.md) (em inglês).
+
+## Contribuindo
+
+Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/nahtanpng/orpheus/issues/new). Para rodar o Orpheus em desenvolvimento, rodar os testes ou enviar um pull request, veja o [CONTRIBUTING.pt-BR.md](../CONTRIBUTING.pt-BR.md).
+
+## Licença
+
+Copyright © 2026 Nathan Ferreira. Licenciado sob a [Licença MIT](../LICENSE).
