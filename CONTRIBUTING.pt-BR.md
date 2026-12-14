@@ -16,6 +16,7 @@ Para reportar um bug ou sugerir um recurso, [abra uma issue](https://github.com/
 | `crates/orpheus-cli` | a CLI `orpheus` usada pelos agentes |
 | `app/` | janela Tauri e interface em React |
 | `design/` | tokens e sprites da identidade v2 |
+| `site/` | landing page (React, Tailwind CSS, Vite) |
 
 ## Ambiente de desenvolvimento
 

@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* The colors of design/tokens.css. Amber (turn) only means "your turn". */
+@theme {
+  --color-bg: #0a0a0a;
+  --color-s1: #111111;
+  --color-s2: #171717;
+  --color-s3: #202020;
+  --color-sunken: #080808;
+  --color-line: #262626;
+  --color-line2: #3a3a3a;
+  --color-text: #ededed;
+  --color-muted: #a1a1a1;
+  --color-faint: #8a8a8a;
+  --color-code: #d4d4d4;
+  --color-turn: #ff8a3d;
+  --color-turn-ink: #1a0d00;
+  --color-done: #5fd38d;
+
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+}
+
+/* Hero: every layer covers the whole scene and animates on its own. */
+.hx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.hn {
+  position: absolute;
+  width: 1.39%;
+  height: auto;
+  image-rendering: pixelated;
+  opacity: 0;
+  animation: hnote 4.8s steps(24) infinite;
+}
+.hfilo { position: absolute; inset: 0; animation: hbob 1.2s steps(1) infinite; }
+.hsing { animation: hsing 4.8s steps(1) infinite; }
+.hshut { opacity: 0; animation: hshut 4.8s steps(1) infinite; }
+.hstr { animation: hstr-a 2.4s steps(1) infinite; }
+.hbend { opacity: 0; animation: hstr-b 2.4s steps(1) infinite; }
+.hring { opacity: 0.35; animation: hring 2.4s ease-out infinite; }
+.htw { animation: htw 3.2s steps(4) infinite; }
+
+@keyframes hnote {
+  0% { opacity: 0; transform: translateY(60%); }
+  15% { opacity: 1; }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-260%); }
+}
+@keyframes hbob {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-0.64%); }
+}
+@keyframes hsing { 0% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes hshut { 0% { opacity: 0; } 75% { opacity: 1; } }
+@keyframes hstr-a { 0% { opacity: 1; } 5% { opacity: 0; } 10% { opacity: 1; } 15% { opacity: 0; } 20% { opacity: 1; } }
+@keyframes hstr-b { 0% { opacity: 0; } 5% { opacity: 1; } 10% { opacity: 0; } 15% { opacity: 1; } 20% { opacity: 0; } }
+@keyframes hring { 0% { opacity: 0.25; } 15% { opacity: 1; } 60% { opacity: 0.25; } }
+@keyframes htw { 50% { opacity: 0.15; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hn, .hfilo, .hsing, .hshut, .hstr, .hbend, .hring, .htw { animation: none; }
+}

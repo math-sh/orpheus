@@ -16,6 +16,7 @@ To report a bug or suggest a feature, [open an issue](https://github.com/nahtanp
 | `crates/orpheus-cli` | the `orpheus` CLI used by the agents |
 | `app/` | Tauri window and React interface |
 | `design/` | v2 identity tokens and sprites |
+| `site/` | landing page (React, Tailwind CSS, Vite) |
 
 ## Development setup
 
