@@ -23,7 +23,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc4REQ1NTE5QzU5QUU1QUQKUldTdDVackZHVlhkZUY0WWl5WVhkSDEwTjFLSkJDc2JoaEtISjBlU1Z4Mm81dEpnYitxblBSWmEK",
       "endpoints": ["https://github.com/nahtanpng/orpheus/releases/latest/download/latest.json"]
     }
   }
