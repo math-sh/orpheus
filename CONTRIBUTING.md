@@ -26,7 +26,7 @@ You need what [building from source](README.md#installation) needs.
 cd app
 npm install
 npm run tauri dev             # run in development mode
-npm run tauri build           # build the AppImage and .deb into target/release/bundle/
+npm run tauri build           # build the packages of your system into target/release/bundle/
 ```
 
 To keep a development build away from your own tasks and bots, give it a folder of its own:
@@ -60,8 +60,27 @@ The interface has a dark theme only, and amber means only "your turn". Read [des
 
 - Keep each pull request small and focused on one change.
 - Title it in the [Conventional Commits](https://www.conventionalcommits.org) style, `type: summary`, for example `feat: …` or `fix: …`.
-- There is no CI, so run the tests and Clippy above before you open the pull request.
+- Run the tests and Clippy above before you open the pull request. CI runs them again on Linux and macOS.
 - If the change is visible to users, update `README.md` and `docs/guide.md`, and their Portuguese versions.
+
+## Releasing
+
+Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml) and installed apps update from them.
+
+Once, create the key that signs updates, put the content of `orpheus.key.pub` in `plugins.updater.pubkey` in `app/src-tauri/tauri.conf.json`, and give the private key to GitHub. Keep a copy of it somewhere safe: without it, installed apps can't be updated anymore.
+
+```sh
+cd app
+npm run tauri signer generate -- -w ~/.tauri/orpheus.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/orpheus.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+```
+
+For each release:
+
+1. Set the version in the workspace `Cargo.toml`, run `cargo check` so `Cargo.lock` follows, and merge it into `main`.
+2. Tag that commit and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
+3. The workflow leaves a draft release. Check that it has the Linux and macOS files and `latest.json`, then publish it. Apps only see published releases.
 
 ## License
 

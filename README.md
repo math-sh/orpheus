@@ -2,17 +2,17 @@
 
 # Orpheus
 
-[![License: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)](#installation)
+[![License: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Platform: Linux | macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-informational)](#installation)
 
 _Step in when it's your turn._
 
-Orpheus is a free, open-source desktop workspace for AI coding agents on Linux. Each task runs Claude Code, Codex or a plain terminal, in its own git worktree if you want. A kanban board shows which ones are waiting for you, the bots you create can talk to each other, and agents keep running when you close the window.
+Orpheus is a free, open-source desktop workspace for AI coding agents on Linux and macOS. Each task runs Claude Code, Codex or a plain terminal, in its own git worktree if you want. A kanban board shows which ones are waiting for you, the bots you create can talk to each other, and agents keep running when you close the window.
 
-> Early stage, Linux only.
+> Early stage. Linux and macOS; no Windows build yet.
 
 **English** · [Português](README.pt-BR.md)
 
-[Build from source](#installation) · [User guide](docs/guide.md) · [Roadmap](ROADMAP.md)
+[Download](https://github.com/nahtanpng/orpheus/releases/latest) · [User guide](docs/guide.md) · [Roadmap](ROADMAP.md)
 
 ![The Orpheus board with made-up tasks in the Your turn, Working, Done and Idle columns](docs/images/board.png)
 
@@ -28,12 +28,24 @@ Orpheus is a free, open-source desktop workspace for AI coding agents on Linux. 
 
 ## Installation
 
-There are no published releases or packages yet, so build Orpheus from source. You need:
+Download Orpheus from the [latest release](https://github.com/nahtanpng/orpheus/releases/latest):
 
-- Linux with the [Tauri system dependencies](https://tauri.app/start/prerequisites/)
-- A recent stable Rust toolchain (edition 2024) and Node.js 22.12 or later
-- `git`, plus [Claude Code](https://docs.claude.com/en/docs/claude-code) and/or [Codex](https://github.com/openai/codex) on your `PATH`
-- Optional: [`gh`](https://cli.github.com/) for issues and pull requests, `libayatana-appindicator` for the tray icon
+| System | File |
+|---|---|
+| Linux (x86-64) | `.AppImage`, `.deb` or `.rpm` |
+| macOS, Apple silicon | `_aarch64.dmg` |
+| macOS, Intel | `_x64.dmg` |
+
+- **AppImage:** make it executable (`chmod +x Orpheus_*.AppImage`) and run it.
+- **macOS:** drag Orpheus to Applications. It isn't signed by Apple yet, so the first time macOS blocks it: go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+Orpheus updates itself: new versions download in the background and install when you restart it.
+
+You also need `git`, plus [Claude Code](https://docs.claude.com/en/docs/claude-code) and/or [Codex](https://github.com/openai/codex) on your `PATH`. Optional: [`gh`](https://cli.github.com/) for issues and pull requests and, on Linux, `libayatana-appindicator` for the tray icon.
+
+### Build from source
+
+You need the [Tauri system dependencies](https://tauri.app/start/prerequisites/), a recent stable Rust toolchain (edition 2024) and Node.js 22.12 or later.
 
 ```sh
 git clone https://github.com/nahtanpng/orpheus.git
@@ -43,7 +55,7 @@ npm run tauri build -- --no-bundle
 ../target/release/orpheus-app
 ```
 
-See the [installation guide](docs/guide.md#installation) for first-launch setup, updates and where your data is kept.
+A build from source doesn't update itself. See the [installation guide](docs/guide.md#installation) for first-launch setup, updates and where your data is kept.
 
 ## Documentation
 

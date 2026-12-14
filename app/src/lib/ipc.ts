@@ -441,4 +441,8 @@ export const api = {
   /** The daemon was restarted: everything has to be loaded again. */
   onReset: (handler: () => void) => listen("hub://reset", () => handler()),
   daemonOutdated: () => invoke<boolean>("daemon_outdated"),
+  /** The version downloaded and waiting for a restart, if any. */
+  updateReady: () => invoke<string | null>("update_ready"),
+  installUpdate: () => invoke<void>("install_update"),
+  onUpdateReady: (handler: (version: string) => void) => listen<string>("update://ready", (e) => handler(e.payload)),
 };
