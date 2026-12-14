@@ -3,7 +3,7 @@ import { api, type Bot, type Catalog, type HubEvent, type Settings } from "../li
 import { type Comment, type Data, longestWaiting, reduce, sameLine } from "./board";
 import type { Family } from "./models";
 
-export type View = { name: "board" } | { name: "agent"; id: string; tab?: "term" | "diff" } | { name: "bots"; bot?: string } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
+export type View = { name: "board" } | { name: "agent"; id: string; tab?: "diff" } | { name: "bots"; bot?: string } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
 export type Modal = "new" | "palette" | null;
 
 export interface Toast {

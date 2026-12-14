@@ -24,6 +24,11 @@ describe("shortcuts", () => {
     expect(comboOf(press("c", { ctrlKey: true }))).toBeNull();
   });
 
+  it("toggles the sidebar with Ctrl Shift B, leaving Ctrl B to the terminal", () => {
+    expect(actionFor(press("B", { ctrlKey: true, shiftKey: true }), {})).toBe("toggle_panel");
+    expect(actionFor(press("b", { ctrlKey: true }), {})).toBeUndefined();
+  });
+
   it("uses the user's choice over the default", () => {
     const ctrlN = press("n", { ctrlKey: true });
     expect(actionFor(ctrlN, {})).toBe("new_task");

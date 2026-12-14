@@ -1,20 +1,20 @@
-import { AgentRow } from "../components/AgentRow";
-import { ArrowLeft, Pause } from "lucide-react";
+import type { Terminal as XTerm } from "@xterm/xterm";
+import { ArrowLeft, PanelRight, Pause } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { DiffView } from "../components/DiffView";
-import { InfoView } from "../components/InfoView";
+import { AgentPanel, Changes } from "../components/AgentPanel";
 import { MergeDialog } from "../components/MergeDialog";
-import { PrView } from "../components/PrView";
 import { PullRequestDialog } from "../components/PullRequestDialog";
 import { AgentQuestion } from "../components/QuestionActions";
 import { Avatar } from "../components/Sprite";
-import { useFileDrop } from "../lib/useFileDrop";
 import { Terminal } from "../components/Terminal";
-import { CloseButton, Dialog, Thread } from "../components/ui";
+import { CloseButton, Dialog } from "../components/ui";
 import { type Agent, api } from "../lib/ipc";
+import { useMedia } from "../lib/useMedia";
 import { useApp } from "../store/app";
-import { baseName, breakdown, canResume, columnOf, compact, elapsed, estimate, STATE_NAMES, totalTokens } from "../store/board";
+import { baseName, canResume, columnOf, elapsed, STATE_NAMES } from "../store/board";
+import { loadPrefs, NARROW, type PanelTab, savePrefs, tabsOf } from "../store/panel";
+import { actionFor, bindings } from "../store/shortcuts";
 
 const CHIP = {
   turn: { background: "var(--turn-soft)", color: "var(--turn)" },
@@ -23,24 +23,77 @@ const CHIP = {
   idle: { background: "var(--s3)", color: "var(--muted)" },
 };
 
-export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" | "diff" }) {
+export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" }) {
   const agent = useApp((s) => s.agents[id]);
-  const messages = useApp(useShallow((s) => s.messages.filter((m) => m.from_agent === id || m.to_agent === id)));
   const rivals = useApp((s) => Object.values(s.agents).filter((a) => a.id !== id && a.race && a.race === s.agents[id]?.race).length);
-  const lead = useApp((s) => s.agents[s.agents[id]?.parent ?? ""]);
-  const workers = useApp(useShallow((s) => Object.values(s.agents).filter((a) => a.parent === id).sort((a, b) => a.created_at - b.created_at)));
-  const { open, fail, toast } = useApp.getState();
-  const [tab, setTab] = useState<"term" | "diff" | "pr" | "info">(initialTab ?? "term");
-  const [reply, setReply] = useState("");
-  const field = useRef<HTMLInputElement>(null);
+  const combo = useApp(useShallow((s) => bindings(s.settings.shortcuts))).toggle_panel;
+  const { open, fail } = useApp.getState();
+
+  const narrow = useMedia(NARROW);
+  const [tab, setTab] = useState<PanelTab>(initialTab ?? "info");
+  // Beside the terminal the choice is remembered; over it, it starts closed.
+  const [docked, setDocked] = useState(() => !!initialTab || loadPrefs().open);
+  const [floated, setFloated] = useState(!!initialTab);
+  const [expanded, setExpanded] = useState(false);
+  const shown = narrow ? floated : docked;
+  const show = (next: boolean) => {
+    if (!next) setExpanded(false);
+    if (narrow) setFloated(next);
+    else {
+      setDocked(next);
+      savePrefs({ open: next });
+    }
+  };
+
+  const tabs = agent ? tabsOf(agent) : [];
+  const current = tabs.includes(tab) ? tab : "info";
+  const wide = shown && expanded && current === "diff";
+  // Part or all of the terminal is behind the panel.
+  const covered = wide || (shown && narrow);
+
+  const term = useRef<XTerm>(null);
+  const panel = useRef<HTMLElement>(null);
+  const wasCovered = useRef(false);
+  useEffect(() => {
+    // Keys follow what is on top, so that Esc closes it.
+    if (covered) panel.current?.focus();
+    else if (wasCovered.current) term.current?.focus();
+    wasCovered.current = covered;
+  }, [covered]);
+
+  const latest = useRef({ shown, wide, show });
+  latest.current = { shown, wide, show };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const { modal, settings } = useApp.getState();
+      if (target.dataset.recording !== undefined || modal || document.querySelector(".scrim")) return;
+      const { shown, wide, show } = latest.current;
+      if (actionFor(e, settings.shortcuts) === "toggle_panel") show(!shown);
+      // In the terminal and in fields, Esc is theirs.
+      else if (e.key === "Escape" && !target.matches("textarea, input:not([type=checkbox])") && panel.current?.hasAttribute("data-esc")) {
+        if (wide) setExpanded(false);
+        else show(false);
+      } else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // A new question must not wait behind the expanded diff.
+  useEffect(() => {
+    if (agent?.question) setExpanded(false);
+  }, [agent?.question?.id]);
+
   const [merging, setMerging] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [prUrl, setPrUrl] = useState<string | null>(null);
   // A dialog on top takes the files instead.
   const modal = useApp((s) => s.modal);
-  const drop = useFileDrop(field, setReply, !modal && !merging && !proposing);
   // Only asks `gh` when the banner that shows the answer is on screen.
-  const reviewing = tab === "diff" && !!agent?.worktree && (agent.added > 0 || agent.removed > 0);
+  const reviewing = shown && current === "diff" && !!agent?.worktree && (agent.added > 0 || agent.removed > 0);
   useEffect(() => {
     if (!reviewing) return;
     let stale = false;
@@ -55,7 +108,10 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (initialTab) setTab(initialTab);
+    if (!initialTab) return;
+    setTab(initialTab);
+    setDocked(true);
+    setFloated(true);
   }, [initialTab]);
 
   if (!agent) return <main className="shell"><p className="meta" style={{ padding: 20 }}>agent archived</p></main>;
@@ -65,12 +121,11 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
   const time = elapsed(agent.state_since, now);
   const who = agent.bot ?? agent.kind;
 
-  const send = () => {
-    if (!reply.trim()) return;
-    api
-      .instruct(id, reply)
-      .then(() => (setReply(""), toast({ text: `Instruction sent to ${who}.` })))
-      .catch((e) => fail(e, "The instruction was not sent"));
+  const requestChanges = () => {
+    if (narrow) show(false);
+    else setExpanded(false);
+    // Once the panel is out of the way.
+    requestAnimationFrame(() => term.current?.focus());
   };
 
   return (
@@ -96,128 +151,45 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "term" 
           <button className="btn sm" onClick={() => api.pause(id).catch((e) => fail(e))}><Pause size={14} />Pause</button>
         )}
         {!exited && <button className="btn sm ghost" onClick={() => void api.kill(id)}>Stop</button>}
+        <button className={`btn sm ${shown ? "pressed" : ""}`} aria-label="Sidebar" aria-pressed={shown} title={`${shown ? "Hide" : "Show"} the sidebar (${combo})`} onClick={() => show(!shown)}>
+          <PanelRight size={15} />
+          {!shown && <Changes agent={agent} />}
+          {!shown && !narrow && <span className="kbd">{combo}</span>}
+        </button>
       </header>
-      <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          {!shell && (
-            <div className="row" style={{ gap: 4, padding: "0 16px", height: 44, borderBottom: "1px solid var(--line)", flex: "none" }}>
-              <button className={`tab ${tab === "term" ? "on" : ""}`} onClick={() => setTab("term")}>Terminal</button>
-              <button className={`tab ${tab === "diff" ? "on" : ""}`} onClick={() => setTab("diff")}>
-                Diff
-                {(agent.added > 0 || agent.removed > 0) && (
-                  <span className="mono" style={{ fontSize: 12 }}>
-                    <span style={{ color: "var(--done)" }}>+{agent.added}</span> <span style={{ color: "var(--del)" }}>−{agent.removed}</span>
-                  </span>
-                )}
-              </button>
-              {agent.worktree && (
-                <button className={`tab ${tab === "pr" ? "on" : ""}`} onClick={() => setTab("pr")}>PR</button>
-              )}
-              <button className={`tab ${tab === "info" ? "on" : ""}`} onClick={() => setTab("info")}>Info</button>
-            </div>
-          )}
-          {tab === "diff" && (column === "done" || column === "idle") && agent.worktree && (agent.added > 0 || agent.removed > 0) && (
-            <div className="banner" style={{ background: "var(--done-soft)", flexWrap: "wrap", rowGap: 8 }}>
-              <span className="dot done" />
-              <strong style={{ fontWeight: 600 }}>Ready for review.</strong>
-              <span style={{ marginLeft: "auto" }} />
-              {!exited && <button className="btn sm" onClick={() => (setTab("term"), setReply("Adjust: "))}>Request changes</button>}
-              {prUrl ? (
-                <button className="btn sm" onClick={() => api.openUrl(prUrl).catch((e) => fail(e))}>View PR</button>
-              ) : (
-                <button className="btn sm" onClick={() => setProposing(true)}>Open pull request</button>
-              )}
-              <button className="btn sm white" onClick={() => setMerging(true)}>Approve and merge</button>
-            </div>
-          )}
+      <div style={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }} inert={wide}>
           {/* A resumed agent has a new terminal: the key attaches again. */}
-          {tab === "term" || shell ? (
-            <Terminal key={exited ? "exited" : "live"} id={id} />
-          ) : tab === "diff" ? (
-            <DiffView id={id} />
-          ) : tab === "pr" ? (
-            // Loads again once a pull request has just been opened.
-            <PrView key={prUrl} agent={agent} onOpen={() => setProposing(true)} />
-          ) : (
-            <InfoView id={id} />
-          )}
+          <Terminal key={exited ? "exited" : "live"} id={id} handle={term} agentKeys={!shell} hidden={covered} drops={!exited && !modal && !merging && !proposing && !wide} />
           {exited ? (
             <Ended agent={agent} />
           ) : (
-            !shell && (
+            !shell && agent.question && (
               <div className="composer">
-                {agent.question && <AgentQuestion key={agent.question.id} agent={agent} />}
-                <form className="row" style={{ gap: 8 }} onSubmit={(e) => (e.preventDefault(), send())}>
-                  <input
-                    aria-label={`Message to ${who}`}
-                    className={`field ${drop.over ? "dropping" : ""}`}
-                    ref={field}
-                    onPaste={drop.onPaste}
-                    style={{ flex: 1 }}
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    placeholder={agent.question ? "Or reply with a different instruction…" : `Send an instruction to ${who}…`}
-                  />
-                  <button className="btn" style={{ height: 36 }}>Send<span className="kbd">Enter</span></button>
-                </form>
+                <AgentQuestion key={agent.question.id} agent={agent} keys={!covered} />
               </div>
             )
           )}
         </div>
-        <aside className="side-panel" aria-label="Details and conversation">
-          <div style={{ padding: 16, borderBottom: "1px solid var(--line)", display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "6px 14px", fontSize: 13 }}>
-            <span className="muted">{agent.worktree ? "Worktree" : "Folder"}</span>
-            <span className="mono ell" style={{ fontSize: 12 }} title={agent.cwd}>{agent.cwd}</span>
-            <span className="muted">Branch</span>
-            <span className="mono ell" style={{ fontSize: 12 }}>{agent.branch ?? "no git"}</span>
-            {agent.issue && (
-              <>
-                <span className="muted">Issue</span>
-                <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => api.openUrl(agent.issue!.url).catch((e) => fail(e))}>#{agent.issue.number}</button>
-              </>
-            )}
-            {!shell && (
-              <>
-                <span className="muted">Subagents</span>
-                <span>{agent.subagents ? `${agent.subagents} running` : "none"}</span>
-                <span className="muted">Spend</span>
-                <span title={breakdown(agent.total.tokens)}>
-                  {totalTokens(agent.total.tokens) ? `${compact(totalTokens(agent.total.tokens))} tokens · ${estimate(agent.total)} est.` : "—"}
-                </span>
-              </>
-            )}
-            {lead && (
-              <>
-                <span className="muted">Coordinator</span>
-                <button className="btn sm ghost ell" style={{ justifySelf: "start", maxWidth: "100%" }} title={lead.title} onClick={() => open({ name: "agent", id: lead.id })}>{lead.title || "untitled"}</button>
-              </>
-            )}
-            {agent.report && (
-              <>
-                <span className="muted">Report</span>
-                <span title={agent.report.summary} className="clamp">{agent.report.outcome}: {agent.report.summary}</span>
-              </>
-            )}
-            <span className="muted">Started</span>
-            <span>{agent.created_at ? new Date(agent.created_at).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" }) : "—"}</span>
-          </div>
-          {workers.length > 0 && (
-            <div style={{ flex: "none", maxHeight: 220, overflow: "auto", display: "flex", flexDirection: "column", gap: 2, padding: "10px 12px", borderBottom: "1px solid var(--line)" }}>
-              <span style={{ fontWeight: 600, padding: "0 4px" }}>Workers</span>
-              {workers.map((w) => <AgentRow key={w.id} agent={w} label={w.title || "untitled"} now={Date.now()} />)}
-            </div>
-          )}
-          {!shell && (
-            <>
-              <div className="row" style={{ height: 44, padding: "0 16px", borderBottom: "1px solid var(--line)", flex: "none", fontWeight: 600 }}>
-                Bot conversation<span className="meta" style={{ marginLeft: "auto", fontWeight: 400 }}>{messages.length}</span>
-              </div>
-              <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column", gap: 18, padding: 16 }}>
-                <Thread messages={messages} />
-              </div>
-            </>
-          )}
-        </aside>
+        {shown && (
+          <AgentPanel
+            agent={agent}
+            box={panel}
+            tabs={tabs}
+            tab={current}
+            onTab={(next) => {
+              setTab(next);
+              if (next !== "diff") setExpanded(false);
+            }}
+            floating={narrow}
+            expanded={wide}
+            onExpand={setExpanded}
+            prUrl={prUrl}
+            onRequestChanges={requestChanges}
+            onPropose={() => setProposing(true)}
+            onMerge={() => setMerging(true)}
+          />
+        )}
       </div>
       {merging && <MergeDialog agent={agent} onClose={() => setMerging(false)} />}
       {proposing && <PullRequestDialog agent={agent} onClose={() => setProposing(false)} onOpened={setPrUrl} />}

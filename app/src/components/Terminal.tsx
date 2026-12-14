@@ -1,12 +1,37 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as XTerm } from "@xterm/xterm";
-import { useEffect, useRef } from "react";
+import { type ClipboardEvent, type RefObject, useEffect, useRef } from "react";
 import { api } from "../lib/ipc";
+import { takePastedImages, useDroppedPaths } from "../lib/useFileDrop";
 import { useApp } from "../store/app";
+import { insertPaths } from "../store/board";
 
-export function Terminal({ id }: { id: string }) {
+export function Terminal({ id, handle, drops, agentKeys, hidden }: {
+  id: string;
+  /** Filled with the terminal while it is on screen. */
+  handle: RefObject<XTerm | null>;
+  /** Takes dropped files. */
+  drops: boolean;
+  /** An agent's prompt: Ctrl V pastes, so that images arrive as paths. A shell keeps the key. */
+  agentKeys: boolean;
+  /** Covered by the panel: it must not take the focus. */
+  hidden: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const fail = useApp((s) => s.fail);
+  const covered = useRef(hidden);
+  covered.current = hidden;
+
+  // The paths go where the agent's cursor is; nothing is sent.
+  const insert = (paths: string[]) => {
+    handle.current?.paste(insertPaths("", 0, paths));
+    handle.current?.focus();
+  };
+  const over = useDroppedPaths(insert, drops);
+  // Captured, because xterm stops the event on its own text area.
+  const onPaste = (e: ClipboardEvent) => {
+    if (takePastedImages(e, insert)) e.stopPropagation();
+  };
 
   useEffect(() => {
     let dispose = () => {};
@@ -37,6 +62,11 @@ export function Terminal({ id }: { id: string }) {
     term.loadAddon(fit);
     term.open(box.current!);
     fit.fit();
+    // Returning false leaves the key to the browser, which then pastes.
+    if (agentKeys) {
+      term.attachCustomKeyEventHandler((e) => !(e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "v"));
+    }
+    handle.current = term;
 
     // The replayed buffer contains old terminal queries; xterm's replies
     // to them must not go back to the process.
@@ -62,17 +92,22 @@ export function Terminal({ id }: { id: string }) {
       // Resize and back again so the TUI redraws the whole screen.
       .then(() => api.resize(id, term.cols, term.rows - 1))
       .then(() => api.resize(id, term.cols, term.rows))
-      .then(() => term.focus())
+      .then(() => !covered.current && term.focus())
       .catch(() => term.write("\r\n\x1b[2magent exited\x1b[0m\r\n"));
 
+    let size = `${term.cols}x${term.rows}`;
     const observer = new ResizeObserver(() => {
       fit.fit();
+      // Dragging the divider changes pixels far more often than cells.
+      if (size === `${term.cols}x${term.rows}`) return;
+      size = `${term.cols}x${term.rows}`;
       api.resize(id, term.cols, term.rows).catch(() => {});
     });
     observer.observe(box.current!);
 
     dispose = () => {
       closed = true;
+      handle.current = null;
       observer.disconnect();
       attached.then(api.detach).catch(() => {});
       term.dispose();
@@ -83,11 +118,19 @@ export function Terminal({ id }: { id: string }) {
       cancelled = true;
       dispose();
     };
-  }, [id, fail]);
+  }, [id, fail, handle, agentKeys]);
 
   return (
-    <div className="xterm-box">
+    <div className="xterm-box" onPasteCapture={onPaste}>
       <div ref={box} />
+      {over && (
+        <div className="dropzone">
+          <div style={{ textAlign: "center" }}>
+            <strong style={{ fontWeight: 600 }}>Drop to insert the path into the terminal</strong>
+            <div className="meta">it goes where the agent's cursor is · nothing is sent until you press Enter</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

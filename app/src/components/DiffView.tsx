@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { api, type FileStat } from "../lib/ipc";
@@ -6,6 +7,8 @@ import { type Comment, formatReview, parsePatch, sameLine } from "../store/board
 
 const CLASS = { add: "a", del: "d", hunk: "h", context: "" };
 
+const sum = (files: FileStat[], key: "added" | "removed") => files.reduce((total, f) => total + f[key], 0);
+
 export function DiffView({ id }: { id: string }) {
   const fail = useApp((s) => s.fail);
   const stamp = useApp((s) => `${s.agents[id]?.added}:${s.agents[id]?.removed}`);
@@ -13,6 +16,7 @@ export function DiffView({ id }: { id: string }) {
   const [selected, setSelected] = useState<string>();
   /** The line being commented. */
   const [editing, setEditing] = useState<string>();
+  const [listed, setListed] = useState(true);
   const comments = useApp(useShallow((s) => s.reviews[id] ?? []));
   const comment = useApp((s) => s.comment);
   const parsed = useMemo(() => parsePatch(diff?.patch ?? ""), [diff]);
@@ -33,19 +37,32 @@ export function DiffView({ id }: { id: string }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-    <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-      <div style={{ width: 260, flex: "none", borderRight: "1px solid var(--line)", padding: 8, display: "flex", flexDirection: "column", gap: 2, overflow: "auto" }}>
-        {diff.files.map((f) => (
-          <button key={f.path} title={f.path} className={`file ${f.path === file.path ? "on" : ""}`} style={{ flex: "none" }} onClick={() => (setSelected(f.path), setEditing(undefined))}>
-            <span className="ell">{f.path}</span>
-            <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
-              <span style={{ color: "var(--done)" }}>+{f.added}</span> <span style={{ color: "var(--del)" }}>−{f.removed}</span>
-            </span>
-          </button>
-        ))}
+      <div className="filelist">
+        <button className="row" style={{ flex: "none", height: 26, padding: "0 10px", fontSize: 12 }} aria-expanded={listed} onClick={() => setListed(!listed)}>
+          {listed ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          {diff.files.length} {diff.files.length === 1 ? "file" : "files"}
+          <span className="mono">
+            <span style={{ color: "var(--done)" }}>+{sum(diff.files, "added")}</span> <span style={{ color: "var(--del)" }}>−{sum(diff.files, "removed")}</span>
+          </span>
+        </button>
+        {listed &&
+          diff.files.map((f) => {
+            const noted = comments.filter((c) => c.path === f.path).length;
+            return (
+              <button key={f.path} title={f.path} className={`file ${f.path === file.path ? "on" : ""}`} onClick={() => (setSelected(f.path), setEditing(undefined))}>
+                <span className="ell path">
+                  <bdi dir="ltr">{f.path}</bdi>
+                </span>
+                <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
+                  {noted > 0 && <span style={{ color: "var(--turn)", marginRight: 8 }}>{noted} ✎</span>}
+                  <span style={{ color: "var(--done)" }}>+{f.added}</span> <span style={{ color: "var(--del)" }}>−{f.removed}</span>
+                </span>
+              </button>
+            );
+          })}
       </div>
-      <div style={{ flex: 1, minWidth: 0, overflow: "auto", background: "var(--sunken)", padding: "8px 0" }}>
-        <div className="meta" style={{ padding: "8px 16px 12px" }}>{file.path}</div>
+      <div style={{ flex: 1, minHeight: 0, overflow: "auto", background: "var(--sunken)", padding: "4px 0" }}>
+        <div className="meta" style={{ padding: "8px 12px", overflowWrap: "anywhere" }}>{file.path}</div>
         {(parsed.get(file.path) ?? []).map((line, i) => {
           if (line.kind === "hunk") {
             return (
@@ -89,8 +106,7 @@ export function DiffView({ id }: { id: string }) {
           );
         })}
       </div>
-    </div>
-    {comments.length > 0 && <Review id={id} comments={comments} />}
+      {comments.length > 0 && <Review id={id} comments={comments} />}
     </div>
   );
 }

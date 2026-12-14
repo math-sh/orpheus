@@ -53,10 +53,11 @@ export default function App() {
       else if (action === "jump") jumpOldest();
       else if (action === "board") open({ name: "board" });
       else if (action === "automations") open({ name: "automations" });
-      else if (e.key === "Escape" && !modal && (view.name === "agent" || view.name === "race")) {
+      else if (e.key === "Escape" && !e.defaultPrevented && !modal && (view.name === "agent" || view.name === "race")) {
         // In the terminal and in fields, Esc is theirs.
         if (/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) return;
-        if (document.querySelector(".scrim")) return;
+        // A dialog, or the agent's sidebar while it covers the terminal, takes it.
+        if (document.querySelector(".scrim, [data-esc]")) return;
         open({ name: "board" });
       } else return;
       e.preventDefault();

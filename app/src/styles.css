@@ -80,7 +80,7 @@ svg{flex:none}
 .field:focus{border-color:var(--line2);outline:none;box-shadow:0 0 0 3px #ffffff14}
 input::placeholder,textarea::placeholder{color:var(--faint)}
 .side-panel{width:320px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.dl{display:grid;grid-template-columns:44px 44px minmax(0,1fr);font-family:var(--font-mono);font-size:12px;line-height:1.75;white-space:pre-wrap}
+.dl{display:grid;grid-template-columns:34px 34px minmax(0,1fr);font-family:var(--font-mono);font-size:12px;line-height:1.75;white-space:pre-wrap}
 .dl.a{background:var(--done-soft)}.dl.d{background:var(--del-soft)}.dl.h{color:var(--muted);background:var(--s2)}
 .file{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 12px;border-radius:6px;text-align:left;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .file:hover{background:var(--s2);color:var(--text)}
@@ -141,18 +141,18 @@ textarea.docedit{width:100%;height:100%;resize:none;background:#080808;border:1p
 .side{width:232px;flex:none;display:flex;flex-direction:column;gap:20px;padding:16px 12px;overflow-y:auto}
 .col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:3px}
 .board{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:16px;padding:16px 20px;overflow-x:auto}
-.xterm-box{flex:1;min-height:0;background:var(--sunken);padding:12px 16px;overflow:hidden}
+.xterm-box{position:relative;flex:1;min-height:0;background:var(--sunken);padding:12px 16px;overflow:hidden}
 .xterm-box>div{height:100%}
 .composer{flex:none;border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:10px;background:var(--s1)}
 .askbox{border:1px solid var(--turn);border-radius:10px;padding:14px 16px;background:var(--turn-soft);display:flex;flex-direction:column;gap:10px}
 .askbox .cmd{max-height:260px;overflow:auto}
 .dialog:focus,.dialog:focus-visible{outline:none}
-.dl .gutter{grid-column:1/3;display:grid;grid-template-columns:44px 44px;cursor:pointer;border:0;border-radius:0;font:inherit;line-height:inherit}
+.dl .gutter{grid-column:1/3;display:grid;grid-template-columns:34px 34px;cursor:pointer;border:0;border-radius:0;font:inherit;line-height:inherit}
 .dl .gutter:hover{background:var(--s3)}
-.dl .gutter span{color:var(--faint);text-align:right;padding-right:10px}
+.dl .gutter span{color:var(--faint);text-align:right;padding-right:8px}
 .dl .code{grid-column:3}
 .dl.a .code{color:var(--done)}.dl.d .code{color:var(--del)}
-.note{margin:4px 16px 8px 88px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);display:flex;flex-direction:column;gap:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{margin:4px 12px 8px 16px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);display:flex;flex-direction:column;gap:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note textarea{resize:vertical;min-height:56px}
 .note textarea.field{height:auto;padding:8px 10px}
 .dropping{outline:1.5px dashed var(--faint);outline-offset:-3px}
@@ -165,6 +165,23 @@ textarea.docedit{width:100%;height:100%;resize:none;background:#080808;border:1p
 .limitchip{position:sticky;bottom:0;z-index:1;flex:none;margin-top:-12px;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:var(--s1);border-color:var(--turn);color:var(--turn);font-size:13px;font-weight:600;text-align:left}
 .limitchip.reached{border-color:var(--del);color:var(--del)}
 .limitchip .meta{font-weight:400}
+
+/* The agent view's sidebar: beside the terminal, over it, or in its place. */
+.agent-panel{flex:none;max-width:calc(100% - 320px);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--s1)}
+.agent-panel:focus,.agent-panel:focus-visible{outline:none}
+.agent-panel.floating,.agent-panel.expanded{position:absolute;top:0;bottom:0;right:0;z-index:5}
+.agent-panel.floating{max-width:calc(100% - 120px);box-shadow:-24px 0 48px #000000c0}
+.agent-panel.expanded{left:0;max-width:none;border-left:0}
+.divider{width:0;flex:none;position:relative;z-index:4;touch-action:none}
+.divider::before{content:"";position:absolute;top:0;bottom:0;left:-4px;width:8px;cursor:col-resize}
+.divider::after{content:"";position:absolute;left:-3px;top:calc(50% - 20px);width:6px;height:40px;border-radius:3px;background:var(--line2);pointer-events:none}
+.divider:hover::after,.divider:active::after{background:var(--text)}
+.btn.pressed{background:var(--s3);border-color:var(--line2)}
+/* The file list above the patch: the diff has to fit in the sidebar. */
+.filelist{flex:none;max-height:40%;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:6px 6px 8px;border-bottom:1px solid var(--line)}
+.filelist .file{flex:none;height:30px;padding:0 10px}
+/* Cut at the start: the name of the file matters more than its folders. */
+.path{direction:rtl;text-align:left}
 
 /* Chips that open panels: the new task composer and the model pickers. */
 .popwrap{display:inline-flex;min-width:0}

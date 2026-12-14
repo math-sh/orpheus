@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { type Agent, type Answer, api } from "../lib/ipc";
 import { useApp } from "../store/app";
 
@@ -62,7 +62,7 @@ export function CardQuestion({ agent, onOpen }: { agent: Agent; onOpen: () => vo
 }
 
 /** Question on the agent screen: whole command and keys 1 to 9. */
-export function AgentQuestion({ agent }: { agent: Agent }) {
+export function AgentQuestion({ agent, keys }: { agent: Agent; keys: boolean }) {
   const q = agent.question!;
   const answer = useAnswer(agent);
   const options =
@@ -73,8 +73,18 @@ export function AgentQuestion({ agent }: { agent: Agent }) {
           { label: "Deny", run: () => answer({ allow: false }) },
         ];
 
-  const latest = useRef(options);
-  latest.current = options;
+  /** The free text being written; null while the field is closed. */
+  const [note, setNote] = useState<string | null>(null);
+  const permission = q.kind === "permission";
+  const sendNote = (e: FormEvent) => {
+    e.preventDefault();
+    const message = note?.trim();
+    if (message) answer(permission ? { allow: false, message } : { message });
+  };
+
+  // No answering by number what is behind the panel.
+  const latest = useRef(keys ? options : []);
+  latest.current = keys ? options : [];
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -103,13 +113,36 @@ export function AgentQuestion({ agent }: { agent: Agent }) {
             {o.label}
           </button>
         ))}
+        <span style={{ marginLeft: "auto" }} />
+        {note === null && (
+          <button className="btn ghost" onClick={() => setNote("")}>
+            {permission ? "Deny with a note…" : "Answer with a note…"}
+          </button>
+        )}
         {/* Codex shows its own dialog only after the request is released. */}
         {agent.kind === "codex" && (
-          <button className="btn ghost" style={{ marginLeft: "auto" }} onClick={() => answer({ release: true })}>
+          <button className="btn ghost" onClick={() => answer({ release: true })}>
             Answer in terminal
           </button>
         )}
       </div>
+      {note !== null && (
+        <form className="row" onSubmit={sendNote}>
+          <input
+            className="field"
+            style={{ flex: 1 }}
+            autoFocus
+            aria-label={permission ? "Why it is denied" : "Your answer"}
+            placeholder={permission ? "What should it do instead?" : "Your answer"}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), setNote(null))}
+          />
+          <button className="btn" style={{ height: 36 }} disabled={!note.trim()}>
+            {permission ? "Deny and send" : "Answer and send"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }
