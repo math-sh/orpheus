@@ -37,6 +37,33 @@ export interface PrStatus {
   comments: PrComment[];
 }
 
+export interface Branches {
+  all: string[];
+  current: string | null;
+  /** The repository's main branch. */
+  default: string | null;
+  /** Merged or stale, listed apart. */
+  older: string[];
+}
+
+export interface Model {
+  /** What is passed to the CLI. */
+  value: string;
+  name: string;
+  hint: string;
+  /** `null` when the CLI doesn't say, empty when the model takes none. */
+  efforts: string[] | null;
+  /** Older models and pinned versions. */
+  folded: boolean;
+}
+
+export interface Catalog {
+  models: Model[];
+  default_efforts: string[];
+  source: "cli" | "built_in" | "missing";
+  problem: string | null;
+}
+
 export interface IssueRef {
   number: number;
   url: string;
@@ -315,7 +342,8 @@ const rpc = <T>(method: string, params: Record<string, unknown> = {}) => invoke<
 export const api = {
   projects: () => rpc<string[]>("list_projects"),
   addProject: (path: string) => rpc<string>("add_project", { path }),
-  branches: (project: string) => rpc<{ all: string[]; current: string | null }>("list_branches", { project }),
+  branches: (project: string) => rpc<Branches>("list_branches", { project }),
+  models: (agent: AgentKind, refresh: boolean) => rpc<Catalog>("list_models", { agent, refresh }),
   agents: () => rpc<Agent[]>("list_agents"),
   projectSetup: (project: string) => rpc<ProjectSetup>("project_setup", { project }),
   trustProject: (project: string, commands: Commands) => rpc<void>("trust_project", { project, commands }),

@@ -1,8 +1,11 @@
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
+import { AgentIcon } from "../components/AgentIcon";
+import { ModelChip, useCatalog } from "../components/ModelPicker";
 import { api, type Price, type Settings } from "../lib/ipc";
 import { useApp } from "../store/app";
-import { EFFORTS, KINDS } from "../store/board";
+import { KINDS } from "../store/board";
+import { effortsFor } from "../store/models";
 import { type Action, ACTIONS, bindings, comboOf } from "../store/shortcuts";
 
 export function SettingsView() {
@@ -26,7 +29,9 @@ export function SettingsView() {
           <Section title="Agents" hint="Used by new tasks. A bot's own model and effort come first.">
             <Row label="Default agent">
               {KINDS.map(([kind, label]) => (
-                <Option key={kind} on={settings.default_agent === kind} onClick={() => save({ default_agent: kind })}>{label}</Option>
+                <Option key={kind} on={settings.default_agent === kind} onClick={() => save({ default_agent: kind })}>
+                  <AgentIcon kind={kind} />{label}
+                </Option>
               ))}
             </Row>
             {(["claude", "codex"] as const).map((kind) => (
@@ -176,25 +181,23 @@ function Limit({ label, value, min, save }: { label: string; value: number; min:
 
 function AgentRows({ kind, settings, save }: { kind: "claude" | "codex"; settings: Pick<Settings, "claude" | "codex">; save: Save }) {
   const current = settings[kind];
-  const name = kind === "claude" ? "Claude" : "Codex";
-  const [model, setModel] = useState(current.model ?? "");
-  useEffect(() => setModel(current.model ?? ""), [current.model]);
+  const name = kind === "claude" ? "Claude Code" : "Codex";
+  const catalog = useCatalog(kind);
+  const levels = effortsFor(catalog, kind, current.model ?? "");
+  // A saved level stays in sight even if the model doesn't list it.
+  const efforts = current.effort && !levels.includes(current.effort) ? [...levels, current.effort] : levels;
+  const pick = (model: string) => {
+    const accepted = effortsFor(catalog, kind, model);
+    const effort = current.effort && accepted.includes(current.effort) ? current.effort : null;
+    void save({ [kind]: { model: model || null, effort } });
+  };
   return (
     <>
       <Row label={`${name} model`}>
-        <input
-          aria-label={`${name} model`}
-          className="field mono"
-          style={{ width: 240 }}
-          placeholder="agent default"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          onBlur={() => model !== (current.model ?? "") && save({ [kind]: { ...current, model: model || null } })}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        />
+        <ModelChip label={`${name} model`} family={kind} value={current.model ?? ""} onPick={pick} icon wide />
       </Row>
       <Row label={`${name} effort`}>
-        {["", ...EFFORTS[kind]].map((v) => (
+        {["", ...efforts].map((v) => (
           <Option key={v} on={(current.effort ?? "") === v} onClick={() => save({ [kind]: { ...current, effort: v || null } })}>{v || "default"}</Option>
         ))}
       </Row>
@@ -263,7 +266,7 @@ function Section({ title, hint, children }: { title: string; hint: string; child
 function Row({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
-      <span className="muted" style={{ width: wide ? 260 : 120, flex: "none", fontSize: 13, lineHeight: "32px" }}>{label}</span>
+      <span className="muted" style={{ width: wide ? 260 : 148, flex: "none", fontSize: 13, lineHeight: "32px" }}>{label}</span>
       <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>{children}</div>
     </div>
   );

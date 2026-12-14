@@ -16,6 +16,7 @@ use crate::github::{self, Issue, Logged, Outcome as CheckOutcome, PrStatus};
 use crate::launch::{self, Launch, Programs, Worker};
 use crate::merge::{self, MergePlan, Method, PrDraft};
 use crate::messages::{Message, MessageKind, SendRequest, sanitize};
+use crate::models::{self, Catalog};
 use crate::project_config::{self, Commands, ProjectConfig};
 use crate::pty::{Pty, Sink, Spawn};
 use crate::question::{self, Answer, Question, QuestionKind};
@@ -190,6 +191,10 @@ fn ranked(sums: BTreeMap<String, Sum>) -> Vec<SpendRow> {
 pub struct Branches {
     pub all: Vec<String>,
     pub current: Option<String>,
+    /// The repository's main branch, where new tasks start.
+    pub default: Option<String>,
+    /// Merged or stale branches, listed apart.
+    pub older: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -232,6 +237,8 @@ pub struct Hub {
     settings: Mutex<Settings>,
     /// Plan limits, as the providers last reported them.
     limits: Mutex<Limits>,
+    /// The models each CLI listed, so it is asked once.
+    models: Mutex<HashMap<AgentKind, Catalog>>,
     listener: OnceLock<Listener>,
     server_url: OnceLock<String>,
     /// One automation starts at a time.
@@ -270,6 +277,7 @@ impl Hub {
         let hub = Arc::new(Hub {
             settings: Mutex::new(settings),
             limits: Mutex::new(Limits::load(&config.data_dir)),
+            models: Mutex::default(),
             config,
             cli,
             inner: Mutex::new(inner),
@@ -370,10 +378,31 @@ impl Hub {
     /// Local branches of a project and the one checked out. Empty outside git.
     pub fn branches(&self, project: &str) -> Branches {
         let dir = Path::new(project);
+        let current = worktree::current_branch(dir);
+        let default = worktree::default_branch(dir).or_else(|| current.clone());
+        let older = worktree::older_branches(dir, default.as_deref(), now_ms() / 1000)
+            .into_iter()
+            .filter(|b| current.as_ref() != Some(b))
+            .collect();
         Branches {
             all: worktree::branches(dir).unwrap_or_default(),
-            current: worktree::current_branch(dir),
+            current,
+            default,
+            older,
         }
+    }
+
+    /// The models of an agent's CLI. `refresh` asks it again.
+    pub fn models(&self, kind: AgentKind, refresh: bool) -> Catalog {
+        if !refresh && let Some(known) = self.models.lock().unwrap().get(&kind) {
+            return known.clone();
+        }
+        let listed = models::list(kind, &self.config.programs, &self.config.data_dir);
+        // A failure is asked about again next time.
+        if listed.source == models::Source::Cli {
+            self.models.lock().unwrap().insert(kind, listed.clone());
+        }
+        listed
     }
 
     pub fn bots(&self) -> Vec<Bot> {
@@ -489,6 +518,9 @@ impl Hub {
         let id = uuid::Uuid::new_v4().to_string();
         let mut title = status::first_line(&req.prompt, 80);
         let mut cwd = req.cwd.clone().unwrap_or_else(|| project.clone());
+        if title.is_empty() && kind == AgentKind::Shell {
+            title = "terminal".into();
+        }
         let mut tree = None;
         let mut branch = None;
         let mut base_branch = None;
@@ -525,9 +557,6 @@ impl Hub {
             cwd = dir.to_string_lossy().into_owned();
             tree = Some(cwd.clone());
             branch = Some(name);
-        }
-        if title.is_empty() && kind == AgentKind::Shell {
-            title = "terminal".into();
         }
         let dir = PathBuf::from(&cwd);
         let has_prompt = !req.prompt.is_empty() && kind != AgentKind::Shell;

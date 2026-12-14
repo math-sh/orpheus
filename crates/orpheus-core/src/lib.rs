@@ -13,6 +13,7 @@ pub mod hub;
 pub mod launch;
 pub mod merge;
 pub mod messages;
+pub mod models;
 pub mod prices;
 pub mod project_config;
 pub mod pty;
