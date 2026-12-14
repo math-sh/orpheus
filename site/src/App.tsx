@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BoardDemo } from "./components/BoardDemo";
 import { Faq } from "./components/Faq";
 import { Features } from "./components/Features";
@@ -12,6 +13,11 @@ import { useLang } from "./i18n";
 
 export function App() {
   const { lang, setLang, t } = useLang();
+  // The browser looks for the anchor of the address before the page is drawn.
+  useEffect(() => {
+    // In braces: in Chrome this returns a promise, which React would call as a cleanup.
+    void document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+  }, []);
   return (
     <>
       <Header t={t} lang={lang} setLang={setLang} />

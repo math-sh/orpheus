@@ -1,6 +1,6 @@
 """Draws the layers of the landing page hero into site/src/assets/hero/.
 
-Every layer is a 360x156 SVG, so the page stacks them and animates each one.
+Every layer is a 720x156 SVG, so the page stacks them and animates each one.
 Run from anywhere: python3 design/hero/generate.py
 """
 import math, random, re
@@ -10,11 +10,15 @@ from pathlib import Path
 DESIGN = Path(__file__).resolve().parent.parent
 SPRITES = DESIGN / 'sprites'
 OUT = DESIGN.parent / 'site' / 'src' / 'assets' / 'hero'
-W,H=360,156
+W,H=720,156
+# The scene is drawn around x=180; OX centers it and leaves sky and hills on the
+# sides, which wide screens show and narrow ones crop.
+OX=180
 random.seed(7)
 L={}
 cur=['bg']
 def put(x,y,c):
+    x+=OX
     if 0<=x<W and 0<=y<H: L.setdefault(cur[0],{})[(x,y)]=c
 def layer(n): cur[0]=n
 B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]
@@ -27,14 +31,14 @@ def noise(x,y,s):
     return (h(i,j)*(1-fx)+h(i+1,j)*fx)*(1-fy)+(h(i,j+1)*(1-fx)+h(i+1,j+1)*fx)*fy
 cx,cy=180,62
 for y in range(H):
-    for x in range(W):
+    for x in range(-OX,W-OX):
         n=noise(x,y*2.6,34)*.7+noise(x,y*2.6,11)*.3
         fade=max(0,1-y/110)
         v=(n-.47)*2.6*fade
         if v>0 and dith(x,y,v): put(x,y,'#262626' if v<.55 else '#333333')
 # stars
-for i in range(230):
-    x,y=random.randrange(W),random.randrange(105)
+for i in range(460):
+    x,y=random.randrange(-OX,W-OX),random.randrange(105)
     c=random.choice(['#3a3a3a','#5c5c5c','#8a8a8a','#3a3a3a'])
     layer('stars1' if i%5==0 else 'stars2' if i%5==1 else 'bg')
     put(x,y,{'#3a3a3a':'#6a6a6a','#5c5c5c':'#a1a1a1','#8a8a8a':'#ededed'}[c] if i%5<2 else c)
@@ -59,8 +63,8 @@ for k,r in enumerate([52,70,90,114,142]):
             put(x,y,['#8a8a8a','#6a6a6a','#4a4a4a','#3a3a3a','#2a2a2a'][k])
 layer('bg')
 # ground
-for x in range(W):
-    top=int(126+((x-180)/180)**2*20+noise(x,0,23)*5)
+for x in range(-OX,W-OX):
+    top=int(126+min(((x-180)/180)**2,1)*20+noise(x,0,23)*5)
     for y in range(top,H):
         d=(y-top)/(H-top+1)
         c='#0a0a0a'

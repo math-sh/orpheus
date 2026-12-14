@@ -3,9 +3,11 @@ import cat from "../../../design/sprites/avatars/cat.svg";
 import fox from "../../../design/sprites/avatars/fox.svg";
 import frog from "../../../design/sprites/avatars/frog.svg";
 import owl from "../../../design/sprites/avatars/owl.svg";
-import filo from "../../../design/sprites/filo.svg";
 import type { Copy } from "../i18n";
-import { Rich, WRAP } from "./ui";
+import { useReducedMotion, useSeen, useTick } from "../motion";
+import { Filo } from "./Filo";
+import { Reveal } from "./Reveal";
+import { WRAP } from "./ui";
 
 // Where the fox's card goes after each answer.
 type Phase = "ask" | "run" | "done" | "deny";
@@ -38,6 +40,10 @@ export function BoardDemo({ t }: { t: Copy }) {
     return () => clearTimeout(timer);
   }, [phase]);
 
+  const [ref, seen] = useSeen<HTMLDivElement>();
+  const reduced = useReducedMotion();
+  const seconds = useTick(1000, seen && !reduced);
+
   const b = t.board;
   const tasks: Record<Column, Task[]> = {
     turn: [],
@@ -57,13 +63,9 @@ export function BoardDemo({ t }: { t: Copy }) {
 
   return (
     <section id="board" className={`${WRAP} flex flex-col gap-4 pt-24`}>
-      <div className="flex items-end gap-4">
-        <img src={filo} alt={b.mascot} className="h-[63px] w-[69px] flex-none [image-rendering:pixelated]" />
-        <p className="mb-3 max-w-[30em] rounded-[14px] rounded-bl-sm border border-line2 bg-s1 px-4 py-3 text-[15px] text-code">
-          <Rich>{b.hello}</Rich>
-        </p>
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-line bg-s1">
+      <Filo name={b.mascot} text={b.says[phase]}>
+      <Reveal>
+      <div ref={ref} className="overflow-hidden rounded-2xl border border-line bg-s1">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
           <span className="text-lg font-semibold">{b.name}</span>
           <span aria-live="polite" className="font-mono text-xs text-faint">
@@ -84,7 +86,7 @@ export function BoardDemo({ t }: { t: Copy }) {
               {tasks[column.id].map((task) => (
                 <div
                   key={task.branch}
-                  className={`flex flex-col gap-2.5 rounded-xl border bg-s2 p-3.5 ${task.asking ? "border-turn ring-3 ring-turn/12" : "border-line"}`}
+                  className={`slide flex flex-col gap-2.5 rounded-xl border bg-s2 p-3.5 ${task.asking ? "asking border-turn" : "border-line"}`}
                 >
                   <div className="flex items-center gap-2.5">
                     <img src={task.img} alt="" className="size-8 [image-rendering:pixelated]" />
@@ -94,7 +96,11 @@ export function BoardDemo({ t }: { t: Copy }) {
                     </div>
                   </div>
                   <p className="text-[15px] leading-snug font-semibold">{task.title}</p>
-                  <p className="text-[13px] text-muted">{task.note}</p>
+                  <p className="flex items-center gap-2 text-[13px] text-muted">
+                    {column.id === "work" && <span className="spinner" />}
+                    {task.note}
+                    {column.id === "work" && <span className="ml-auto font-mono text-[11px] text-faint">{seconds}s</span>}
+                  </p>
                   {task.asking && (
                     <>
                       <code className="block rounded-md border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-code">npm install minisearch</code>
@@ -115,6 +121,8 @@ export function BoardDemo({ t }: { t: Copy }) {
           ))}
         </div>
       </div>
+      </Reveal>
+      </Filo>
       <p className="text-center font-mono text-xs text-faint">{b.note}</p>
     </section>
   );

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 // Marks understood by <Rich>: `code`, **bold**, *your turn* (amber).
 const en = {
   title: "Orpheus: step in when it's your turn",
-  nav: { board: "Board", review: "Review", teams: "Teams", faq: "FAQ", install: "Install", lang: "Language" },
+  nav: { board: "Board", review: "Review", teams: "Teams", faq: "FAQ", install: "Download", lang: "Language" },
   hero: {
     alt: "Pixel art: Filo, a small bird, singing beside a giant lyre under the moon, its middle string lit amber",
     badge: "NEW",
@@ -11,13 +11,18 @@ const en = {
     line1: "Let your agents play.",
     line2: "Step in when it's *your turn.*",
     text: "Orpheus is a desktop workspace for AI coding agents. Run Claude Code and Codex side by side, each on its own branch, and see at a glance which one is waiting for you.",
-    build: "Build from source",
+    download: "Download",
     github: "View on GitHub",
-    meta: "Free and open source · MIT · Linux · early stage",
+    meta: "Free and open source · MIT · Linux and macOS · early stage",
   },
   board: {
     mascot: "Filo, the Orpheus mascot",
-    hello: "Hi, I'm Filo. The fox needs a yes from you. Go on, try **Allow**.",
+    says: {
+      ask: "Hi, I'm Filo. The fox needs a yes from you. Go on, try **Allow**.",
+      run: "Off it goes. You can get back to your coffee.",
+      done: "Done, and nobody had to watch the terminal.",
+      deny: "Fair. The fox will wait for another idea.",
+    },
     name: "Board",
     summary: (waiting: number) => `4 agents · ${waiting} waiting for you`,
     restart: "Restart demo",
@@ -54,6 +59,7 @@ const en = {
   },
   teams: {
     eyebrow: "Teams",
+    says: "One agent leads and the others play along. Watch the task go down and come back.",
     title: ["An orchestra,", "not a soloist."],
     text: "Create bots with their own instructions and memory. Let a coordinator split a task between up to 4 workers, or race 2 to 4 agents on the same one.",
     coordinator: ["coordinator", "splits the task, ends its turn"],
@@ -80,12 +86,20 @@ const en = {
     ],
   },
   install: {
-    eyebrow: "Install",
-    title: ["Four commands,", "no account."],
-    text: "No packaged releases yet, so build it yourself. You need the Tauri system dependencies, Rust, Node.js 22.12+, git, and Claude Code and/or Codex on your PATH.",
-    copy: "Copy",
-    copied: "Copied",
-    then: "Then run `../target/release/orpheus-app`.",
+    eyebrow: "Download",
+    says: "That's the tour. Pick your system and we can start playing.",
+    title: ["Download it once.", "It updates itself."],
+    text: "No account. You only need git, plus Claude Code and/or Codex, already installed.",
+    yours: "your system",
+    soon: "Coming soon",
+    systems: {
+      linux: "64-bit. Make the AppImage executable and run it, or install the package of your distribution.",
+      mac: "Not signed by Apple yet: the first time, allow it in **System Settings → Privacy & Security → Open Anyway**.",
+      windows: "Orpheus doesn't run on Windows yet.",
+    },
+    latest: "Latest version:",
+    pending: "The first release is on its way.",
+    updates: "New versions download in the background and install when you restart. Running agents are not stopped.",
     guide: "Read the user guide",
   },
   faq: {
@@ -94,7 +108,8 @@ const en = {
     items: [
       ["Is Orpheus free?", "Yes. It is open source under the MIT license."],
       ["Which agents are supported?", "Claude Code and Codex, plus a plain terminal."],
-      ["Does it run on macOS or Windows?", "Not yet. Orpheus is Linux only."],
+      ["Does it run on macOS or Windows?", "Linux and macOS. Windows is not supported yet."],
+      ["How do I update?", "You don't have to. Orpheus downloads new versions and installs them when you restart it. A .deb or .rpm install asks for your password."],
       ["What happens when I close the window?", "Agents run in a background daemon and keep working. They do not survive a reboot, but their conversations can be resumed."],
       ["Is there a mobile app?", "Not yet. It is on the roadmap."],
     ],
@@ -112,7 +127,7 @@ export type Copy = typeof en;
 // The app's interface is in English, so button names stay as they appear there.
 const pt: Copy = {
   title: "Orpheus: entre em cena quando for a sua vez",
-  nav: { board: "Quadro", review: "Revisão", teams: "Equipes", faq: "FAQ", install: "Instalar", lang: "Idioma" },
+  nav: { board: "Quadro", review: "Revisão", teams: "Equipes", faq: "FAQ", install: "Baixar", lang: "Idioma" },
   hero: {
     alt: "Pixel art: Filo, um passarinho, cantando ao lado de uma lira gigante sob a lua, com a corda do meio acesa em âmbar",
     badge: "NOVO",
@@ -120,13 +135,18 @@ const pt: Copy = {
     line1: "Deixe os agentes tocarem.",
     line2: "Entre em cena quando for a *sua vez.*",
     text: "O Orpheus é um ambiente de trabalho para agentes de IA que programam. Rode o Claude Code e o Codex lado a lado, cada um no seu branch, e veja num relance qual deles espera por você.",
-    build: "Compilar do código",
+    download: "Baixar",
     github: "Ver no GitHub",
-    meta: "Gratuito e de código aberto · MIT · Linux · estágio inicial",
+    meta: "Gratuito e de código aberto · MIT · Linux e macOS · estágio inicial",
   },
   board: {
     mascot: "Filo, o mascote do Orpheus",
-    hello: "Oi, eu sou o Filo. A raposa precisa de um sim seu. Vai lá, clique em **Allow**.",
+    says: {
+      ask: "Oi, eu sou o Filo. A raposa precisa de um sim seu. Vai lá, clique em **Allow**.",
+      run: "Lá vai ela. Pode voltar para o seu café.",
+      done: "Pronto, e ninguém precisou vigiar o terminal.",
+      deny: "Justo. A raposa vai esperar outra ideia.",
+    },
     name: "Quadro",
     summary: (waiting) => `4 agentes · ${waiting} esperando por você`,
     restart: "Reiniciar demo",
@@ -163,6 +183,7 @@ const pt: Copy = {
   },
   teams: {
     eyebrow: "Equipes",
+    says: "Um agente rege e os outros tocam junto. Veja a tarefa descer e voltar.",
     title: ["Uma orquestra,", "não um solista."],
     text: "Crie bots com instruções e memória próprias. Deixe um coordenador dividir a tarefa entre até 4 workers, ou ponha de 2 a 4 agentes para disputar a mesma.",
     coordinator: ["coordenador", "divide a tarefa e encerra o turno"],
@@ -189,12 +210,20 @@ const pt: Copy = {
     ],
   },
   install: {
-    eyebrow: "Instalação",
-    title: ["Quatro comandos,", "nenhuma conta."],
-    text: "Ainda não há pacotes publicados, então compile você mesmo. É preciso ter as dependências de sistema do Tauri, Rust, Node.js 22.12+, git, e o Claude Code e/ou o Codex no PATH.",
-    copy: "Copiar",
-    copied: "Copiado",
-    then: "Depois rode `../target/release/orpheus-app`.",
+    eyebrow: "Download",
+    says: "O passeio acabou. Escolha o seu sistema e a gente começa a tocar.",
+    title: ["Baixe uma vez.", "Ele se atualiza."],
+    text: "Sem conta. Você só precisa do git e do Claude Code e/ou do Codex já instalados.",
+    yours: "seu sistema",
+    soon: "Em breve",
+    systems: {
+      linux: "64 bits. Dê permissão de execução ao AppImage e rode, ou instale o pacote da sua distribuição.",
+      mac: "Ainda sem assinatura da Apple: na primeira vez, libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.",
+      windows: "O Orpheus ainda não roda no Windows.",
+    },
+    latest: "Versão mais recente:",
+    pending: "O primeiro release está a caminho.",
+    updates: "Versões novas são baixadas em segundo plano e instaladas quando você reinicia. Os agentes em execução não são parados.",
     guide: "Ler o guia do usuário",
   },
   faq: {
@@ -203,7 +232,8 @@ const pt: Copy = {
     items: [
       ["O Orpheus é gratuito?", "Sim. É código aberto, sob a licença MIT."],
       ["Quais agentes são suportados?", "Claude Code e Codex, além de um terminal comum."],
-      ["Roda no macOS ou no Windows?", "Ainda não. O Orpheus é só para Linux."],
+      ["Roda no macOS ou no Windows?", "No Linux e no macOS. O Windows ainda não é suportado."],
+      ["Como atualizo?", "Não precisa. O Orpheus baixa as versões novas e as instala quando você reinicia. Instalado por .deb ou .rpm, ele pede a sua senha."],
       ["O que acontece quando fecho a janela?", "Os agentes rodam num daemon em segundo plano e continuam trabalhando. Eles não sobrevivem a uma reinicialização do computador, mas as conversas podem ser retomadas."],
       ["Existe app para celular?", "Ainda não. Está no roadmap."],
     ],

@@ -19,13 +19,13 @@ const RINGS = [ring0, ring1, ring2, ring3, ring4];
 
 // Position in % of the scene, brightness and animation delay of each note.
 const NOTES = [
-  [35.56, 37.18, 1, 0],
-  [30, 21.79, 0.55, 1.6],
-  [65, 30.77, 0.85, 0.8],
-  [72.78, 17.95, 0.45, 2.8],
-  [40.56, 10.26, 0.4, 3.6],
-  [24.44, 44.87, 0.4, 2.2],
-  [59.44, 44.87, 0.7, 4.1],
+  [42.78, 37.18, 1, 0],
+  [40.00, 21.79, 0.55, 1.6],
+  [57.50, 30.77, 0.85, 0.8],
+  [61.39, 17.95, 0.45, 2.8],
+  [45.28, 10.26, 0.4, 3.6],
+  [37.22, 44.87, 0.4, 2.2],
+  [54.72, 44.87, 0.7, 4.1],
 ];
 
 function Layer({ src, className = "", delay }: { src: string; className?: string; delay?: number }) {
@@ -34,9 +34,9 @@ function Layer({ src, className = "", delay }: { src: string; className?: string
 
 function Scene({ label }: { label: string }) {
   return (
-    <div role="img" aria-label={label} className="flex w-full max-w-[1440px] justify-center overflow-hidden">
-      {/* Never narrower than 692px: phones crop the sides and keep the lyre. */}
-      <div className="relative aspect-[360/156] w-[max(100%,692px)] flex-none">
+    <div role="img" aria-label={label} className="flex w-full justify-center overflow-hidden">
+      {/* The height sets the size and the sides are cropped. 21.7vw keeps it full width past 2880px. */}
+      <div className="relative aspect-[720/156] h-[max(clamp(300px,43.3vw,624px),21.7vw)] flex-none">
         <Layer src={bg} />
         <Layer src={stars1} className="htw" />
         <Layer src={stars2} className="htw" delay={-1.6} />
@@ -64,26 +64,26 @@ export function Hero({ t }: { t: Copy }) {
     <div id="top" className="flex flex-col items-center">
       <Scene label={t.hero.alt} />
       <div className={`${WRAP} flex flex-col items-center gap-6 pt-10 text-center`}>
-        <p className="flex items-center gap-2.5 rounded-full border border-line bg-s1 py-1.5 pr-3.5 pl-1.5 text-[13px] text-muted">
+        <p className="rise flex items-center gap-2.5 rounded-full border border-line bg-s1 py-1.5 pr-3.5 pl-1.5 text-[13px] text-muted">
           <span className="rounded-full bg-text px-2 py-0.5 font-mono text-[11px] text-bg">{t.hero.badge}</span>
           {t.hero.news}
         </p>
         <h1 className="text-[clamp(34px,6.4vw,80px)] leading-none font-bold tracking-[-0.045em] text-balance">
-          <span className="block">{t.hero.line1}</span>
-          <span className="block">
+          <span className="rise block [animation-delay:120ms]">{t.hero.line1}</span>
+          <span className="rise block [animation-delay:240ms]">
             <Rich>{t.hero.line2}</Rich>
           </span>
         </h1>
-        <p className="max-w-[34em] text-[19px] leading-relaxed text-muted">{t.hero.text}</p>
-        <div className="flex flex-wrap justify-center gap-3">
+        <p className="rise [animation-delay:360ms] max-w-[34em] text-[19px] leading-relaxed text-muted">{t.hero.text}</p>
+        <div className="rise flex flex-wrap justify-center gap-3 [animation-delay:460ms]">
           <Button href="#install" className="min-h-12">
-            {t.hero.build}
+            {t.hero.download}
           </Button>
           <Button href={REPO} variant="secondary" className="min-h-12">
             {t.hero.github}
           </Button>
         </div>
-        <p className="font-mono text-xs text-faint">{t.hero.meta}</p>
+        <p className="rise font-mono text-xs text-faint [animation-delay:560ms]">{t.hero.meta}</p>
       </div>
     </div>
   );
