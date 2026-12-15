@@ -345,8 +345,35 @@ export interface Settings {
   notifications: { needs_you: boolean; done: boolean };
   shortcuts: Record<string, string>;
   worktrees_dir: string | null;
+  editor: { open_command: string | null; server_path: string | null };
   prices: Record<string, Price>;
   saving: Saving;
+}
+
+/** An editor of the user's that was found on this computer. */
+export interface FoundEditor {
+  id: string;
+  label: string;
+  command: string;
+}
+
+export interface EditorStatus {
+  installed: boolean;
+  /** The server is the one chosen in the settings. */
+  custom: boolean;
+  version: string;
+  supported: boolean;
+  /** Bytes to download. */
+  size: number;
+  installing: boolean;
+  /** Tasks with a server running. */
+  running: string[];
+}
+
+export interface EditorProgress {
+  phase: "download" | "verify" | "extract";
+  done: number;
+  total: number;
 }
 
 export interface Saving {
@@ -411,6 +438,17 @@ export const api = {
   saveAttachment: (bytes: Uint8Array, extension: string) =>
     invoke<string>("save_attachment", { bytes: Array.from(bytes), extension }),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
+  detectEditors: () => invoke<FoundEditor[]>("detect_editors"),
+  /** In the editor of the settings, or the one given (one of those found). */
+  openInEditor: (agent: string, command?: string) => invoke<void>("open_in_editor", { agent, command: command ?? null }),
+  editorStatus: () => invoke<EditorStatus>("editor_status"),
+  editorInstall: () => invoke<void>("editor_install"),
+  editorUninstall: () => invoke<void>("editor_uninstall"),
+  /** The address of the web editor for a task, started if needed. */
+  editorStart: (agent: string) => invoke<string>("editor_start", { agent }),
+  editorStop: (agent: string) => invoke<void>("editor_stop", { agent }),
+  onEditorProgress: (handler: (progress: EditorProgress) => void) =>
+    listen<EditorProgress>("editor://progress", (e) => handler(e.payload)),
   saveBot: (spec: BotSpec, create: boolean) => rpc<void>("save_bot", { spec, create }),
   saveBotDoc: (name: string, file: "SOUL.md" | "MEMORY.md", content: string) =>
     rpc<void>("save_bot_doc", { name, file, content }),

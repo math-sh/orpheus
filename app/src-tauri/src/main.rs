@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod editor;
 mod env;
 mod tray;
 mod update;
@@ -59,6 +60,13 @@ fn main() {
             commands::pty_detach,
             commands::pty_input,
             commands::save_attachment,
+            editor::detect_editors,
+            editor::open_in_editor,
+            editor::editor_status,
+            editor::editor_install,
+            editor::editor_uninstall,
+            editor::editor_start,
+            editor::editor_stop,
             update::update_ready,
             update::install_update,
         ])
@@ -68,13 +76,24 @@ fn main() {
             // Subscribed before the window loads, so no event is lost.
             let events = client.events()?;
             app.manage(Daemon::new(client, outdated, data_dir.clone()));
+            let editors = editor::Editors::new(&data_dir);
+            editors.reap();
+            app.manage(editors);
             let tray = tray::create(app.handle());
             forward_events(app.handle().clone(), data_dir, events, tray);
             update::watch(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("failed to start Orpheus");
+        .build(tauri::generate_context!())
+        .expect("failed to start Orpheus")
+        .run(|app, event| {
+            // The web editors belong to the app, unlike the agents.
+            if let tauri::RunEvent::Exit = event
+                && let Some(editors) = app.try_state::<editor::Editors>()
+            {
+                editors.stop_all();
+            }
+        });
 }
 
 /// `ORPHEUS_HOME` keeps everything inside a single folder, for tests.

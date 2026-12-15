@@ -1,16 +1,16 @@
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, Bell, Bot, Clock, DollarSign, GitBranch, Keyboard, type LucideIcon, MinusCircle, Search, UserRound, Wrench, X } from "lucide-react";
+import { ArrowLeft, Bell, Bot, Clock, Code, DollarSign, GitBranch, Keyboard, type LucideIcon, MinusCircle, Search, UserRound, Wrench, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AgentIcon } from "../components/AgentIcon";
 import { ModelChip, useCatalog } from "../components/ModelPicker";
-import { api, type Price, type Settings } from "../lib/ipc";
+import { api, type EditorProgress, type EditorStatus, type FoundEditor, type Price, type Settings } from "../lib/ipc";
 import { useApp } from "../store/app";
 import { KINDS } from "../store/board";
 import { effortsFor } from "../store/models";
 import { type Action, ACTIONS, bindings, comboOf } from "../store/shortcuts";
 
 type Save = (change: Partial<Settings>) => Promise<unknown>;
-type PageId = "agents" | "accounts" | "saving" | "autofix" | "workers" | "worktrees" | "notifications" | "shortcuts" | "prices";
+type PageId = "agents" | "accounts" | "saving" | "autofix" | "workers" | "worktrees" | "editor" | "notifications" | "shortcuts" | "prices";
 
 type Page = { id: PageId; title: string; hint: string; icon: LucideIcon; soon?: boolean };
 
@@ -21,6 +21,7 @@ const PAGES: Page[] = [
   { id: "autofix", title: "Auto-fix CI", hint: "Sends new failed checks and collaborators' review comments to the agent of a pull request, without being asked, up to 3 times. It spends tokens on its own.", icon: Wrench },
   { id: "workers", title: "Stuck workers", hint: "After this long without moving, a worker's coordinator is told.", icon: Clock },
   { id: "worktrees", title: "Worktrees", hint: "Where new worktrees are created. Existing worktrees stay where they are.", icon: GitBranch },
+  { id: "editor", title: "Editor", hint: "Edit a task's files by hand: in your own editor, or in VS Code inside Orpheus.", icon: Code },
   { id: "notifications", title: "Notifications", hint: "Shown while Orpheus is open.", icon: Bell },
   { id: "shortcuts", title: "Shortcuts", hint: "Click one and press the new combination. Esc cancels.", icon: Keyboard },
   { id: "prices", title: "Prices", hint: "USD per million tokens, to estimate spend. Yours replace the built-in list prices. A model name ending in +long applies to very long prompts.", icon: DollarSign },
@@ -28,7 +29,7 @@ const PAGES: Page[] = [
 
 const GROUPS: [string, PageId[]][] = [
   ["Agents", ["agents", "accounts"]],
-  ["Tasks", ["saving", "autofix", "workers", "worktrees"]],
+  ["Tasks", ["saving", "autofix", "workers", "worktrees", "editor"]],
   ["App", ["notifications", "shortcuts", "prices"]],
 ];
 
@@ -52,6 +53,8 @@ const INDEX: { id: string; page: PageId; label: string; words?: string }[] = [
   { id: "workers-waiting", page: "workers", label: "Minutes waiting", words: "answer coordinator" },
   { id: "workers-quiet", page: "workers", label: "Minutes quiet", words: "activity coordinator" },
   { id: "worktrees-folder", page: "worktrees", label: "Folder", words: "directory path" },
+  { id: "editor-command", page: "editor", label: "Editor command", words: "zed code vscode cursor open external" },
+  { id: "editor-server", page: "editor", label: "VS Code inside Orpheus", words: "download code-server web install remove" },
   { id: "notify-needs", page: "notifications", label: "When an agent needs me", words: "question permission" },
   { id: "notify-done", page: "notifications", label: "When an agent finishes" },
   ...ACTIONS.map((a) => ({ id: `shortcut-${a.id}`, page: "shortcuts" as PageId, label: a.label, words: "keys combination" })),
@@ -339,6 +342,8 @@ function PageBody({ page, settings, save, hit }: Ctx & { page: PageId }) {
           </Soon>
         </>
       );
+    case "editor":
+      return <EditorPage {...ctx} />;
     case "notifications":
       return (
         <Card>
@@ -361,6 +366,113 @@ function PageBody({ page, settings, save, hit }: Ctx & { page: PageId }) {
     case "prices":
       return <Prices {...ctx} custom={settings.prices} />;
   }
+}
+
+const mb = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
+
+function EditorPage({ settings, save, hit }: Ctx) {
+  const { fail } = useApp.getState();
+  const [found, setFound] = useState<FoundEditor[]>([]);
+  const [status, setStatus] = useState<EditorStatus | null>(null);
+  const [progress, setProgress] = useState<EditorProgress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [command, setCommand] = useState(settings.editor.open_command ?? "");
+  const [server, setServer] = useState(settings.editor.server_path ?? "");
+  useEffect(() => setCommand(settings.editor.open_command ?? ""), [settings.editor.open_command]);
+  useEffect(() => setServer(settings.editor.server_path ?? ""), [settings.editor.server_path]);
+
+  const refresh = () => api.editorStatus().then(setStatus).catch(() => {});
+  useEffect(() => {
+    void api.detectEditors().then(setFound);
+    void refresh();
+    const stop = api.onEditorProgress(setProgress);
+    return () => void stop.then((off) => off());
+  }, []);
+  // The server path changes what is installed.
+  useEffect(() => void refresh(), [settings.editor.server_path]);
+
+  const editor = (change: Partial<Settings["editor"]>) => save({ editor: { ...settings.editor, ...change } });
+  const commit = (key: "open_command" | "server_path", text: string) => {
+    const value = text.trim() || null;
+    if (value !== settings.editor[key]) void editor({ [key]: value });
+  };
+  const run = (job: Promise<unknown>) => {
+    setBusy(true);
+    job.catch((e) => fail(e)).finally(() => (setBusy(false), setProgress(null), void refresh()));
+  };
+  const downloading = busy || status?.installing;
+  const chosen = settings.editor.open_command ?? found[0]?.command;
+
+  return (
+    <>
+      <Card>
+        <Item id="editor-command" hit={hit} title="Editor command" desc="Opens the task's folder: “Open in editor” in a task. Empty uses the first editor found." stack>
+          <input
+            aria-label="Editor command"
+            className="field mono"
+            style={{ width: "100%" }}
+            placeholder={found[0]?.command ?? "zed"}
+            value={command}
+            onChange={(e) => setCommand(e.target.value)}
+            onBlur={() => commit("open_command", command)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
+        </Item>
+        <Item title="Found on this computer" stack>
+          {found.length === 0 && <span className="hint" style={{ color: "var(--muted)" }}>Nothing found. Type the command above.</span>}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
+            {found.map((f) => (
+              <div key={f.id} className="row" style={{ gap: 10 }}>
+                <span style={{ fontWeight: 500, width: 110 }}>{f.label}</span>
+                <span className="meta mono ell" style={{ flex: 1 }} title={f.command}>{f.command}</span>
+                {chosen === f.command ? (
+                  <span className="kbd">default</span>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => void editor({ open_command: f.command })}>Use</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Item>
+      </Card>
+      <Group title="VS Code inside Orpheus">
+        <Card>
+          <Item
+            id="editor-server"
+            hit={hit}
+            title={status?.installed ? "Installed" : "Not downloaded"}
+            desc={status ? `code-server ${status.version}${status.custom ? ", from the path below" : status.supported ? `, about ${mb(status.size)}` : ", not available on this system"}` : undefined}
+          >
+            {downloading ? (
+              <span className="meta mono">{progress?.phase === "download" ? `${mb(progress.done)} of ${mb(progress.total)}` : progress?.phase === "verify" ? "checking…" : progress?.phase === "extract" ? "unpacking…" : "starting…"}</span>
+            ) : status?.installed && !status.custom ? (
+              <>
+                <button type="button" className="btn sm" onClick={() => run(api.editorInstall())}>Download again</button>
+                <button type="button" className="btn sm danger" onClick={() => run(api.editorUninstall())}>Remove</button>
+              </>
+            ) : !status?.installed && status?.supported ? (
+              <button type="button" className="btn sm white" onClick={() => run(api.editorInstall())}>Download</button>
+            ) : null}
+          </Item>
+          <Item title="Use my own server" desc="Path to a code-server program, in place of the download." stack>
+            <input
+              aria-label="Server path"
+              className="field mono"
+              style={{ width: "100%" }}
+              placeholder="/usr/bin/code-server"
+              value={server}
+              onChange={(e) => setServer(e.target.value)}
+              onBlur={() => commit("server_path", server)}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+          </Item>
+        </Card>
+        <span className="hint" style={{ fontSize: 12, color: "var(--muted)" }}>
+          It runs only on this computer, one server for each task you open (up to 3 at once), with your VS Code settings and extensions kept between tasks.
+        </span>
+      </Group>
+    </>
+  );
 }
 
 function Card({ children }: { children: ReactNode }) {
