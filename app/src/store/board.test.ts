@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, AgentState } from "../lib/ipc";
-import { elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText, limitNote, limitState, limitWarnings } from "./board";
+import { baseName, elapsed, formatReview, groupByColumn, longestWaiting, parsePatch, reduce, search, sessionsOf, slugify, estimate, periodStart, cardsByColumn, nested, insertPaths, parseSchedule, scheduleText, limitNote, limitState, limitWarnings } from "./board";
 
 const agent = (id: string, state: AgentState, since: number, title = id) =>
   ({ id, state, state_since: since, title, kind: "claude", bot: null, project: "/p", branch: null }) as Agent;
@@ -124,6 +124,16 @@ describe("insertPaths", () => {
     expect(insertPaths("", 0, ["/a.png"])).toBe("/a.png ");
     expect(insertPaths("see now", 3, ["/a.png", "/b c"])).toBe('see /a.png "/b c" now');
     expect(insertPaths("x", 1, ['/q"t'])).toBe('x "/q\\"t" ');
+    // Backslashes of a Windows path stay as they are.
+    expect(insertPaths("", 0, ["C:\\Users\\a b\\x.png"])).toBe('"C:\\Users\\a b\\x.png" ');
+  });
+});
+
+describe("baseName", () => {
+  it("reads both kinds of separator", () => {
+    expect(baseName("/home/me/orpheus")).toBe("orpheus");
+    expect(baseName("C:\\Users\\me\\orpheus\\")).toBe("orpheus");
+    expect(baseName("C:/Users/me/orpheus")).toBe("orpheus");
   });
 });
 

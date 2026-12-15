@@ -208,7 +208,8 @@ export function periodStart(period: Period, now: Date): string | null {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).toISOString().slice(0, 13);
 }
 
-export const baseName = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
+/** The last part of a path, written with `/` or with `\\` as on Windows. */
+export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 /** The same slug the core uses to name the branch. */
 export function slugify(title: string): string {
@@ -316,7 +317,11 @@ export function reduce(data: Data, event: HubEvent): Data {
 
 /** The text with the paths written at `at`, quoted when they hold spaces. */
 export function insertPaths(text: string, at: number, paths: string[]): string {
-  const quoted = paths.map((p) => (/[\s"']/.test(p) ? `"${p.replace(/["\\]/g, "\\$&")}"` : p)).join(" ");
+  // A backslash is the separator of a Windows path, not an escape.
+  const windows = (p: string) => /^[A-Za-z]:[\\/]|^\\\\/.test(p);
+  const quoted = paths
+    .map((p) => (/[\s"']/.test(p) ? `"${p.replace(windows(p) ? /"/g : /["\\]/g, "\\$&")}"` : p))
+    .join(" ");
   const before = text.slice(0, at);
   const after = text.slice(at);
   const lead = before && !/\s$/.test(before) ? " " : "";
