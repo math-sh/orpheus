@@ -39,6 +39,15 @@ export default function App() {
         });
       }
     });
+    void api.gitBashMissing().then((missing) => {
+      if (missing) {
+        useApp.getState().toast({
+          text: "Git for Windows was not found.",
+          detail: "Project commands and shell agents need its Git Bash. Install it from https://gitforwindows.org/ and open Orpheus again.",
+          error: true,
+        });
+      }
+    });
     return () => void listening.then((stops) => stops.forEach((stop) => stop()));
   }, []);
 

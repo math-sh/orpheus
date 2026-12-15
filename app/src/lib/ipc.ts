@@ -479,6 +479,8 @@ export const api = {
   /** The daemon was restarted: everything has to be loaded again. */
   onReset: (handler: () => void) => listen("hub://reset", () => handler()),
   daemonOutdated: () => invoke<boolean>("daemon_outdated"),
+  /** Windows only: Git Bash is where project commands and shell agents run. */
+  gitBashMissing: () => invoke<boolean>("git_bash_missing"),
   /** The version downloaded and waiting for a restart, if any. */
   updateReady: () => invoke<string | null>("update_ready"),
   installUpdate: () => invoke<void>("install_update"),

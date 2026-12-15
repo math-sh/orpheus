@@ -2,13 +2,13 @@
 
 # Orpheus
 
-[![Licença: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Plataforma: Linux | macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-informational)](#instalação)
+[![Licença: MIT](https://img.shields.io/github/license/nahtanpng/orpheus)](LICENSE) [![Plataforma: Linux | macOS | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-informational)](#instalação)
 
 _Entre em cena quando for a sua vez._
 
-O Orpheus é um ambiente de trabalho gratuito e de código aberto para agentes de IA que programam, no Linux e no macOS. Cada tarefa roda o Claude Code, o Codex ou um terminal comum, numa worktree do git própria se você quiser. Um quadro kanban mostra quais estão esperando por você, os bots que você cria conversam entre si, e os agentes continuam rodando quando você fecha a janela.
+O Orpheus é um ambiente de trabalho gratuito e de código aberto para agentes de IA que programam, no Linux, no macOS e no Windows. Cada tarefa roda o Claude Code, o Codex ou um terminal comum, numa worktree do git própria se você quiser. Um quadro kanban mostra quais estão esperando por você, os bots que você cria conversam entre si, e os agentes continuam rodando quando você fecha a janela.
 
-> Em estágio inicial. Linux e macOS. No Windows ele roda a partir de uma compilação do código; ainda não há instalador.
+> Em estágio inicial. Linux, macOS e Windows.
 
 [English](README.md) · **Português**
 
@@ -37,9 +37,12 @@ Baixe o Orpheus do [último release](https://github.com/nahtanpng/orpheus/releas
 | Linux (x86-64) | `.AppImage`, `.deb` ou `.rpm` |
 | macOS, Apple Silicon | `_aarch64.dmg` |
 | macOS, Intel | `_x64.dmg` |
+| Windows (x64) | `_x64-setup.exe` |
 
 - **AppImage:** dê permissão de execução (`chmod +x Orpheus_*.AppImage`) e rode.
 - **macOS:** arraste o Orpheus para Aplicativos. Ele ainda não é assinado pela Apple, então na primeira vez o macOS bloqueia: vá em **Ajustes do Sistema → Privacidade e Segurança** e escolha **Abrir Mesmo Assim**.
+
+- **Windows:** rode o instalador. Ele ainda não é assinado, então o SmartScreen pode bloquear na primeira vez: escolha **Mais informações → Executar assim mesmo**. Você também precisa do [Git for Windows](https://gitforwindows.org/): o Orpheus roda os comandos do projeto (`.orpheus.toml`) no Git Bash dele, e o Claude Code também precisa dele.
 
 O Orpheus se atualiza sozinho: versões novas são baixadas em segundo plano e instaladas quando você reinicia.
 

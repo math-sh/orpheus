@@ -92,6 +92,12 @@ pub fn daemon_outdated(daemon: State<Daemon>) -> bool {
     daemon.outdated
 }
 
+/// Windows without Git Bash, which project commands and shell agents need.
+#[tauri::command]
+pub fn git_bash_missing() -> bool {
+    orpheus_core::platform::shell_missing()
+}
+
 #[tauri::command(async)]
 pub fn pty_attach(
     daemon: State<Daemon>,

@@ -130,6 +130,12 @@ fn git_bash() -> PathBuf {
     PathBuf::from("C:\\Program Files\\Git\\bin\\bash.exe")
 }
 
+/// Windows without Git Bash: project commands and shell agents cannot run.
+/// Elsewhere `sh` is always there.
+pub fn shell_missing() -> bool {
+    cfg!(windows) && !shell_program().is_file()
+}
+
 /// The file `name` runs, looking in `PATH` the way the system does. On Windows
 /// that means `PATHEXT`, so `claude` finds npm's `claude.cmd`.
 pub fn resolve_program(name: &str) -> Option<PathBuf> {
@@ -440,6 +446,12 @@ mod tests {
         let name = if cfg!(windows) { "cmd" } else { "sh" };
         assert!(resolve_program(name).is_some());
         assert!(resolve_program("orpheus-no-such-program").is_none());
+    }
+
+    #[test]
+    fn the_shell_is_there_where_the_tests_run() {
+        // The Windows runners ship Git for Windows, and Unix has `sh`.
+        assert!(!shell_missing());
     }
 
     #[test]
