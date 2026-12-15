@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS: Settings = {
   notifications: { needs_you: true, done: false },
   shortcuts: {},
   worktrees_dir: null,
+  editor: { open_command: null, server_path: null },
   prices: {},
   auto_fix: { enabled: false, minutes: 3 },
   workers: { waiting_minutes: 10, quiet_minutes: 30 },

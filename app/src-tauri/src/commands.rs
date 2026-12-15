@@ -17,7 +17,7 @@ pub struct Daemon {
     pub client: Client,
     /// The running daemon comes from another build and could not be restarted.
     pub outdated: bool,
-    data_dir: PathBuf,
+    pub data_dir: PathBuf,
     /// Set before stopping the daemon on purpose, so it isn't started again.
     pub quitting: AtomicBool,
     terminals: Mutex<HashMap<u64, Terminal>>,
