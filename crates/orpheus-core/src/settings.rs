@@ -92,6 +92,7 @@ pub struct Settings {
     pub saving: Saving,
     pub auto_fix: AutoFix,
     pub workers: Workers,
+    pub editor: Editor,
 }
 
 impl Default for Settings {
@@ -107,8 +108,20 @@ impl Default for Settings {
             saving: Saving::default(),
             auto_fix: AutoFix::default(),
             workers: Workers::default(),
+            editor: Editor::default(),
         }
     }
+}
+
+/// Editing a task's files by hand.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Editor {
+    /// Command that opens a folder in the user's editor, such as `zed` or
+    /// `code -n`. Empty: the first editor found.
+    pub open_command: Option<String>,
+    /// A web editor server to run in place of the downloaded one.
+    pub server_path: Option<String>,
 }
 
 /// Sending a pull request's failures to its agent without being asked.
@@ -193,6 +206,8 @@ impl Settings {
             agent.effort = text(&agent.effort);
         }
         self.worktrees_dir = text(&self.worktrees_dir);
+        self.editor.open_command = text(&self.editor.open_command);
+        self.editor.server_path = text(&self.editor.server_path);
         if let Some(dir) = &self.worktrees_dir {
             ensure!(
                 Path::new(dir).is_absolute(),
@@ -215,5 +230,30 @@ impl Settings {
         std::fs::write(data_dir.join(FILE), serde_json::to_vec_pretty(&self)?)
             .context("saving the settings")?;
         Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_saved_before_the_editor_existed_still_load() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE), r#"{"default_agent":"codex"}"#).unwrap();
+        let settings = Settings::load(dir.path());
+        assert_eq!(settings.default_agent, AgentKind::Codex);
+        assert_eq!(settings.editor, Editor::default());
+    }
+
+    #[test]
+    fn blank_editor_values_are_dropped_on_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = Settings::default();
+        settings.editor.open_command = Some("  zed  ".into());
+        settings.editor.server_path = Some("   ".into());
+        let saved = settings.save(dir.path()).unwrap();
+        assert_eq!(saved.editor.open_command.as_deref(), Some("zed"));
+        assert_eq!(saved.editor.server_path, None);
     }
 }

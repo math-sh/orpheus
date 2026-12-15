@@ -1,8 +1,10 @@
 import type { Terminal as XTerm } from "@xterm/xterm";
-import { ArrowLeft, MessageSquare, PanelRight, Pause, SquareTerminal } from "lucide-react";
+import { ArrowLeft, Code, MessageSquare, PanelRight, Pause, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AgentPanel, Changes } from "../components/AgentPanel";
+import { EditorView } from "../components/EditorView";
+import { OpenInEditor } from "../components/OpenInEditor";
 import { MergeDialog } from "../components/MergeDialog";
 import { PullRequestDialog } from "../components/PullRequestDialog";
 import { AgentQuestion } from "../components/QuestionActions";
@@ -60,8 +62,17 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
   const claude = agent?.kind === "claude";
   const stranded = gone && agent?.state === "exited" && !!agent.transcript_path;
   const mode: Mode = claude && (stranded || forced) ? "chat" : claude ? preferred : "terminal";
+  // The web editor covers the chat and the terminal, which keep running under it.
+  // Once opened it stays, so that coming back does not reload it.
+  const [editing, setEditing] = useState(false);
+  const [editorOpened, setEditorOpened] = useState(false);
+  const showEditor = (next: boolean) => {
+    setEditing(next);
+    if (next) setEditorOpened(true);
+  };
   const chat = mode === "chat";
   const choose = (next: Mode) => {
+    setEditing(false);
     setForced(false);
     setPreferred(next);
     saveMode(next);
@@ -149,6 +160,7 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
   const who = agent.bot ?? agent.kind;
 
   const requestChanges = () => {
+    setEditing(false);
     if (narrow) show(false);
     else setExpanded(false);
     // Once the panel is out of the way.
@@ -173,18 +185,22 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
           <span className="meta ell">{who} · {baseName(agent.project)}{agent.branch && ` · ${agent.branch}`}{agent.saving && " · saving tokens"}</span>
         </div>
         <span style={{ marginLeft: "auto" }} />
-        {claude && (
-          <div className="switch" role="group" aria-label="View">
-            <button aria-pressed={chat} aria-label="Chat" onClick={() => choose("chat")}>
+        <div className="switch" role="group" aria-label="View">
+          {claude && (
+            <button aria-pressed={chat && !editing} aria-label="Chat" onClick={() => choose("chat")}>
               <MessageSquare size={13} />
               {!narrow && "Chat"}
             </button>
-            <button aria-pressed={!chat} aria-label="Terminal" disabled={stranded} title={stranded ? "Nothing is left of the terminal" : undefined} onClick={toTerminal}>
-              <SquareTerminal size={13} />
-              {!narrow && "Terminal"}
-            </button>
-          </div>
-        )}
+          )}
+          <button aria-pressed={!chat && !editing} aria-label="Terminal" disabled={stranded} title={stranded ? "Nothing is left of the terminal" : undefined} onClick={toTerminal}>
+            <SquareTerminal size={13} />
+            {!narrow && "Terminal"}
+          </button>
+          <button aria-pressed={editing} aria-label="Editor" onClick={() => showEditor(true)}>
+            <Code size={13} />
+            {!narrow && "Editor"}
+          </button>
+        </div>
         <span className="row" style={{ gap: 6, flex: "none", height: 26, padding: "0 10px", borderRadius: 99, fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", ...CHIP[column] }}>
           <span className={`dot ${column}`} />
           {/* Beside the switch of a narrow window the colour and the dot say the state. */}
@@ -198,6 +214,7 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
           <button className="btn sm" onClick={() => api.pause(id).catch((e) => fail(e))}><Pause size={14} />Pause</button>
         )}
         {!exited && <button className="btn sm ghost" onClick={() => void api.kill(id)}>Stop</button>}
+        <OpenInEditor agent={id} narrow={narrow} />
         <button className={`btn sm ${shown ? "pressed" : ""}`} aria-label="Sidebar" aria-pressed={shown} title={`${shown ? "Hide" : "Show"} the sidebar (${combo})`} onClick={() => show(!shown)}>
           <PanelRight size={15} />
           {!shown && <Changes agent={agent} />}
@@ -207,16 +224,16 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
       <div style={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", position: "relative" }} inert={wide}>
           {/* It stays under the chat: the same session, at the same size. */}
-          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} inert={chat}>
+          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} inert={chat || editing}>
             {/* A resumed agent has a new terminal: the key attaches again. */}
-            <Terminal key={exited ? "exited" : "live"} id={id} handle={term} agentKeys={!shell} hidden={covered || chat} drops={!chat && !exited && !modal && !merging && !proposing && !wide} onGone={() => setGone(true)} />
+            <Terminal key={exited ? "exited" : "live"} id={id} handle={term} agentKeys={!shell} hidden={covered || chat || editing} drops={!chat && !editing && !exited && !modal && !merging && !proposing && !wide} onGone={() => setGone(true)} />
             {exited ? (
               // The chat shows its own: never two of them.
               !chat && <Ended agent={agent} />
             ) : (
               !shell && !chat && agent.question && (
                 <div className="composer">
-                  <AgentQuestion key={agent.question.id} agent={agent} keys={!covered} />
+                  <AgentQuestion key={agent.question.id} agent={agent} keys={!covered && !editing} />
                 </div>
               )
             )}
@@ -226,9 +243,9 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
               key={id}
               agent={agent}
               now={now}
-              covered={covered}
-              drops={!modal && !merging && !proposing && !covered}
-              keys={!covered}
+              covered={covered || editing}
+              drops={!modal && !merging && !proposing && !covered && !editing}
+              keys={!covered && !editing}
               field={composer}
               footer={exited && <Ended agent={agent} />}
               screen={screen}
@@ -236,6 +253,7 @@ export function AgentView({ id, initialTab }: { id: string; initialTab?: "diff" 
               onDiff={showDiff}
             />
           )}
+          {editorOpened && <EditorView agent={agent} active={editing} />}
         </div>
         {shown && (
           <AgentPanel
@@ -288,6 +306,7 @@ function Ended({ agent }: { agent: Agent }) {
     api
       .archive(agent.id, removeWorktree, force)
       .then(() => {
+        void api.editorStop(agent.id).catch(() => {});
         open({ name: "board" });
         toast({
           text: removeWorktree ? "Agent archived and worktree removed." : "Agent archived.",
