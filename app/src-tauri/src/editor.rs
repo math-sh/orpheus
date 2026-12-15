@@ -4,13 +4,13 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use orpheus_core::platform::{self, Tree};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, State};
@@ -167,17 +167,53 @@ fn search_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+    if let Some(home) = platform::home_dir() {
         dirs.push(home.join(".local/bin"));
     }
+    #[cfg(windows)]
+    {
+        // Where the editors put their command when they are installed for one user.
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let local = local.into_iter().flat_map(|base| {
+            [
+                "Programs\\Microsoft VS Code\\bin",
+                "Programs\\cursor\\resources\\app\\bin",
+                "Programs\\VSCodium\\bin",
+                "Programs\\Zed\\bin",
+            ]
+            .map(|relative| base.join(relative))
+        });
+        let system = ["ProgramFiles", "ProgramFiles(x86)"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .flat_map(|base| {
+                let base = PathBuf::from(base);
+                [
+                    base.join("Microsoft VS Code\\bin"),
+                    base.join("Sublime Text"),
+                ]
+            });
+        dirs.extend(local.chain(system));
+    }
+    #[cfg(not(windows))]
     for extra in ["/usr/local/bin", "/opt/homebrew/bin", "/snap/bin"] {
         dirs.push(extra.into());
     }
     dirs
 }
 
+/// The file `program` runs in `dir`. On Windows an editor is `code.cmd` or
+/// `zed.exe`, and the extensionless file next to a `.cmd` is a script for sh.
 fn find_in(dirs: &[PathBuf], program: &str) -> Option<PathBuf> {
-    dirs.iter().map(|d| d.join(program)).find(|p| p.is_file())
+    #[cfg(windows)]
+    {
+        dirs.iter()
+            .find_map(|d| platform::resolve_program(&d.join(program).to_string_lossy()))
+    }
+    #[cfg(not(windows))]
+    {
+        dirs.iter().map(|d| d.join(program)).find(|p| p.is_file())
+    }
 }
 
 fn find_editors(dirs: &[PathBuf]) -> Vec<Found> {
@@ -262,7 +298,7 @@ pub fn open_in_editor(daemon: State<Daemon>, agent: String, command: Option<Stri
         command.as_deref(),
         &find_editors(&search_dirs()),
     )?;
-    let mut run = Command::new(&words[0]);
+    let mut run = platform::command(&words[0]);
     run.args(&words[1..])
         .arg(&cwd)
         .stdin(Stdio::null())
@@ -280,6 +316,8 @@ pub fn open_in_editor(daemon: State<Daemon>, agent: String, command: Option<Stri
 
 struct Server {
     child: Child,
+    /// The server and everything it starts.
+    tree: Tree,
     url: String,
     used: Instant,
 }
@@ -304,12 +342,12 @@ impl Editors {
 
     /// For when the app closes.
     pub fn stop_all(&self) {
-        let all: Vec<Child> = self
+        let all: Vec<(Child, Tree)> = self
             .servers
             .lock()
             .unwrap()
             .drain()
-            .map(|(_, s)| s.child)
+            .map(|(_, s)| (s.child, s.tree))
             .collect();
         terminate(all);
         let _ = std::fs::remove_file(self.pids());
@@ -325,47 +363,44 @@ impl Editors {
         let _ = std::fs::write(self.pids(), pids.join("\n"));
     }
 
-    /// Stops the servers a previous run left behind.
+    /// Stops the servers a previous run left behind. On Windows there are none:
+    /// they run in a job that ends with the app.
     pub fn reap(&self) {
-        let Ok(pids) = std::fs::read_to_string(self.pids()) else {
-            return;
-        };
-        for pid in pids.lines().filter_map(|l| l.trim().parse::<i32>().ok()) {
-            let command = Command::new("ps")
-                .args(["-p", &pid.to_string(), "-o", "command="])
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-                .unwrap_or_default();
-            // The number may belong to something else by now.
-            if command.contains("code-server") {
-                signal(pid, libc::SIGTERM);
+        #[cfg(unix)]
+        if let Ok(pids) = std::fs::read_to_string(self.pids()) {
+            for pid in pids.lines().filter_map(|l| l.trim().parse::<i32>().ok()) {
+                let command = Command::new("ps")
+                    .args(["-p", &pid.to_string(), "-o", "command="])
+                    .output()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                    .unwrap_or_default();
+                // The number may belong to something else by now.
+                if command.contains("code-server") {
+                    // SAFETY: `kill` takes numbers only; the group was made by `setsid`.
+                    unsafe { libc::kill(-pid, libc::SIGTERM) };
+                }
             }
         }
         let _ = std::fs::remove_file(self.pids());
     }
 }
 
-/// Signals the whole group: the server starts other processes.
-fn signal(pid: i32, sig: i32) {
-    // SAFETY: `kill` takes numbers only; the group was made by `setsid`.
-    unsafe { libc::kill(-pid, sig) };
-}
-
-fn terminate(mut children: Vec<Child>) {
-    for child in &children {
-        signal(child.id() as i32, libc::SIGTERM);
+/// Asks the servers to stop, and ends the ones still there after a moment.
+fn terminate(mut servers: Vec<(Child, Tree)>) {
+    let polite: Vec<bool> = servers.iter().map(|(_, tree)| tree.terminate()).collect();
+    if polite.contains(&true) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline
+            && servers
+                .iter_mut()
+                .any(|(c, _)| c.try_wait().ok().flatten().is_none())
+        {
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while Instant::now() < deadline
-        && children
-            .iter_mut()
-            .any(|c| c.try_wait().ok().flatten().is_none())
-    {
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    for child in &mut children {
+    for (child, tree) in &mut servers {
         if child.try_wait().ok().flatten().is_none() {
-            signal(child.id() as i32, libc::SIGKILL);
+            tree.kill(child);
         }
         let _ = child.wait();
     }
@@ -628,15 +663,7 @@ pub fn editor_start(
         .stderr(log);
     env::leave_appimage_for(&mut run);
     // A group of its own, to stop it with everything it starts.
-    // SAFETY: `setsid` is async-signal-safe and touches no memory of the parent.
-    unsafe {
-        run.pre_exec(|| {
-            libc::setsid();
-            Ok(())
-        });
-    }
-    let mut child = run
-        .spawn()
+    let (mut child, tree) = platform::spawn_tree_bound(&mut run)
         .map_err(|e| format!("running {}: {e}", binary.display()))?;
 
     let start = Instant::now();
@@ -651,7 +678,7 @@ pub fn editor_start(
             break;
         }
         if start.elapsed() > STARTUP {
-            terminate(vec![child]);
+            terminate(vec![(child, tree)]);
             return Err(format!("the editor did not start:\n{}", tail(&log_file)));
         }
         std::thread::sleep(Duration::from_millis(100));
@@ -668,12 +695,13 @@ pub fn editor_start(
         else {
             break;
         };
-        stopped.extend(servers.remove(&oldest).map(|s| s.child));
+        stopped.extend(servers.remove(&oldest).map(|s| (s.child, s.tree)));
     }
     servers.insert(
         agent,
         Server {
             child,
+            tree,
             url: url.clone(),
             used: Instant::now(),
         },
@@ -690,7 +718,7 @@ pub fn editor_stop(editors: State<Editors>, agent: String) {
     let server = servers.remove(&agent);
     editors.remember(&servers);
     drop(servers);
-    terminate(server.into_iter().map(|s| s.child).collect());
+    terminate(server.into_iter().map(|s| (s.child, s.tree)).collect());
 }
 
 #[cfg(test)]
@@ -761,12 +789,13 @@ mod tests {
                 .iter()
                 .all(|f| f.id != "code")
         );
-        std::fs::write(dir.path().join("code"), "").unwrap();
+        let name = if cfg!(windows) { "code.cmd" } else { "code" };
+        std::fs::write(dir.path().join(name), "").unwrap();
         let editors = find_editors(&[dir.path().into()]);
         assert!(
             editors
                 .iter()
-                .any(|f| f.id == "code" && f.command.ends_with("/code"))
+                .any(|f| f.id == "code" && f.command.ends_with(name))
         );
     }
 }

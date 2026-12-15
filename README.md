@@ -8,7 +8,7 @@ _Step in when it's your turn._
 
 Orpheus is a free, open-source desktop workspace for AI coding agents on Linux and macOS. Each task runs Claude Code, Codex or a plain terminal, in its own git worktree if you want. A kanban board shows which ones are waiting for you, the bots you create can talk to each other, and agents keep running when you close the window.
 
-> Early stage. Linux and macOS; no Windows build yet.
+> Early stage. Linux and macOS. Windows runs from a build from source; there is no installer yet.
 
 **English** · [Português](README.pt-BR.md)
 
@@ -54,6 +54,8 @@ npm install
 npm run tauri build -- --no-bundle
 ../target/release/orpheus-app
 ```
+
+On Windows you also need [Git for Windows](https://gitforwindows.org/): Orpheus runs project commands (`.orpheus.toml`) in its Git Bash, and Claude Code needs it too. The build is `..\target\release\orpheus-app.exe`, and the `npm` commands above work in PowerShell.
 
 A build from source doesn't update itself. See the [installation guide](docs/guide.md#installation) for first-launch setup, updates and where your data is kept.
 

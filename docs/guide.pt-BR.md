@@ -115,7 +115,7 @@ Eles podem ser mudados em Settings.
 
 ### Onde as coisas ficam
 
-- As worktrees ficam em `~/.orpheus/worktrees/` (configurável em Settings), os bots em `~/.orpheus/bots/`, e o banco de dados e as configurações em `~/.local/share/orpheus/`.
+- As worktrees ficam em `~/.orpheus/worktrees/` (configurável em Settings), os bots em `~/.orpheus/bots/`, e o banco de dados e as configurações em `~/.local/share/orpheus/`. No Windows, `~` é a sua pasta de usuário e o banco de dados e as configurações ficam em `%LOCALAPPDATA%\orpheus\`.
 - `ORPHEUS_HOME=<pasta>` mantém tudo dentro de uma pasta só.
 
 ### Preparação do projeto: `.orpheus.toml`
@@ -145,7 +145,9 @@ O Codex só roda os hooks em que você confiou. Confie nos hooks do Orpheus quan
 
 ## Limitações
 
-- Só Linux (x86-64) e macOS: não há versão para Windows.
+- Linux (x86-64) e macOS têm instaladores. No Windows ele roda a partir de uma compilação do código, ainda sem instalador nem atualização automática.
+- No Windows o [Git for Windows](https://gitforwindows.org/) é obrigatório: os comandos do projeto rodam no Git Bash dele (use `ORPHEUS_SHELL` para apontar outro `bash.exe`). Ative `git config --global core.longpaths true` se os caminhos das worktrees ficarem longos. Uma pasta compartilhada (`shared` no `.orpheus.toml`) vira um symlink, ou uma junction quando o Windows não permite symlinks, e um arquivo compartilhado vira um symlink ou, se não der, uma cópia.
+- Arquivar uma tarefa com worktree para o agente antes no Windows, porque o Windows não apaga uma pasta em que um processo está trabalhando.
 - O app de macOS não é assinado pela Apple, então precisa ser liberado à mão na primeira vez.
 - Os agentes não sobrevivem a um reinício do computador (as conversas podem ser retomadas).
 - Claude Code e Codex são os únicos agentes suportados.

@@ -113,7 +113,7 @@ They can be changed in Settings.
 
 ### Where things are kept
 
-- Worktrees live in `~/.orpheus/worktrees/` (configurable in Settings), bots in `~/.orpheus/bots/`, and the database and settings in `~/.local/share/orpheus/`.
+- Worktrees live in `~/.orpheus/worktrees/` (configurable in Settings), bots in `~/.orpheus/bots/`, and the database and settings in `~/.local/share/orpheus/`. On Windows, `~` is your user folder and the database and settings are in `%LOCALAPPDATA%\orpheus\`.
 - `ORPHEUS_HOME=<folder>` keeps everything inside a single folder.
 
 ### Project setup: `.orpheus.toml`
@@ -143,7 +143,9 @@ Codex runs only the hooks you have trusted. Trust the Orpheus hooks when Codex a
 
 ## Limitations
 
-- Linux (x86-64) and macOS only: no Windows build.
+- Linux (x86-64) and macOS have installers. Windows runs from a build from source, with no installer or automatic updates yet.
+- On Windows, [Git for Windows](https://gitforwindows.org/) is required: project commands run in its Git Bash (set `ORPHEUS_SHELL` to use another `bash.exe`). Turn on `git config --global core.longpaths true` if worktree paths get long. A shared folder (`shared` in `.orpheus.toml`) becomes a symlink, or a junction when Windows doesn't allow symlinks, and a shared file a symlink or, failing that, a copy.
+- Archiving a task that has a worktree stops its agent first on Windows, because Windows can't delete a folder a process is working in.
 - The macOS app isn't signed by Apple, so it has to be allowed by hand the first time.
 - Agents don't survive a reboot (their conversations can be resumed).
 - Claude Code and Codex are the only supported agents.

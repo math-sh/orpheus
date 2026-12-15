@@ -3,7 +3,6 @@
 //! Codex prints its catalog with `codex debug models`.
 
 use std::io::{ErrorKind, Read, Write};
-use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -277,14 +276,16 @@ fn parse_codex(out: &str) -> Result<Catalog> {
 /// Runs a program with `input` and returns what it printed, killing it and what
 /// it started if it takes too long.
 fn capture(program: &str, args: &[&str], input: &str, dir: &Path) -> Result<String> {
-    let mut child = Command::new(program)
-        .args(args)
-        .current_dir(dir)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()?;
+    let (target, leading) = crate::platform::launch_target(program);
+    let (mut child, tree) = crate::platform::spawn_tree(
+        Command::new(target)
+            .args(leading)
+            .args(args)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null()),
+    )?;
     // Small enough for the pipe's buffer; a program that exits early is judged
     // by what it printed.
     if let Some(mut stdin) = child.stdin.take() {
@@ -299,8 +300,7 @@ fn capture(program: &str, args: &[&str], input: &str, dir: &Path) -> Result<Stri
     });
     let out = done.recv_timeout(LIMIT);
     if out.is_err() {
-        // SAFETY: the child leads its own group and has not been reaped.
-        unsafe { libc::killpg(child.id() as libc::pid_t, libc::SIGKILL) };
+        tree.kill(&mut child);
     }
     let status = child.wait()?;
     let out = out.context("timed out")??;

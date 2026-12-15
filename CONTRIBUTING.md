@@ -35,6 +35,12 @@ To keep a development build away from your own tasks and bots, give it a folder 
 ORPHEUS_HOME=~/.orpheus-dev npm run tauri dev
 ```
 
+In PowerShell:
+
+```powershell
+$env:ORPHEUS_HOME = "$HOME\.orpheus-dev"; npm run tauri dev
+```
+
 Only one Orpheus window runs at a time, so quit the other one first.
 
 ## Tests

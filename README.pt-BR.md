@@ -8,7 +8,7 @@ _Entre em cena quando for a sua vez._
 
 O Orpheus é um ambiente de trabalho gratuito e de código aberto para agentes de IA que programam, no Linux e no macOS. Cada tarefa roda o Claude Code, o Codex ou um terminal comum, numa worktree do git própria se você quiser. Um quadro kanban mostra quais estão esperando por você, os bots que você cria conversam entre si, e os agentes continuam rodando quando você fecha a janela.
 
-> Em estágio inicial. Linux e macOS; ainda não há versão para Windows.
+> Em estágio inicial. Linux e macOS. No Windows ele roda a partir de uma compilação do código; ainda não há instalador.
 
 [English](README.md) · **Português**
 
@@ -48,6 +48,8 @@ Você também precisa do `git` e do [Claude Code](https://docs.claude.com/en/doc
 ### Compilar do código
 
 Você precisa das [dependências de sistema do Tauri](https://tauri.app/start/prerequisites/), de um toolchain Rust stable recente (edição 2024) e do Node.js 22.12 ou mais recente.
+
+No Windows você também precisa do [Git for Windows](https://gitforwindows.org/): o Orpheus roda os comandos do projeto (`.orpheus.toml`) no Git Bash dele, e o Claude Code também precisa dele. O executável fica em `..\target\release\orpheus-app.exe`, e os comandos `npm` acima funcionam no PowerShell.
 
 ```sh
 git clone https://github.com/nahtanpng/orpheus.git

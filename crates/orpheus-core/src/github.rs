@@ -1,7 +1,6 @@
 //! What `gh` says about a pull request: its checks and what reviewers wrote.
 
 use std::path::Path;
-use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -16,7 +15,7 @@ const LOG_BYTES: usize = 12 * 1024;
 const REVIEWS: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(last:100){nodes{isResolved path line originalLine comments(first:30){nodes{databaseId body authorAssociation author{login}}}}} reviews(last:50){nodes{databaseId body authorAssociation author{login}}}}}}";
 
 pub fn run(program: &str, dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new(program)
+    let out = crate::platform::command(program)
         .args(args)
         .env("GH_PROMPT_DISABLED", "1")
         .current_dir(dir)

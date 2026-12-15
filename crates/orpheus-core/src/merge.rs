@@ -1,7 +1,6 @@
 //! "Approve and merge": through the open PR if there is one, otherwise locally into the base.
 
 use std::path::Path;
-use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -191,7 +190,7 @@ pub fn execute(repo: &Path, plan: &MergePlan, method: Method) -> Result<()> {
             Method::Squash => "--squash",
             Method::Rebase => "--rebase",
         };
-        let out = Command::new("gh")
+        let out = crate::platform::command("gh")
             .args([
                 "pr",
                 "merge",
