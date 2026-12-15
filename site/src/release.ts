@@ -7,7 +7,7 @@ const LATEST = "https://api.github.com/repos/nahtanpng/orpheus/releases/latest";
 export type Os = "linux" | "mac" | "windows";
 
 /** The packages of a release, told apart by how Tauri names their files. */
-export const PACKAGES: Record<Exclude<Os, "windows">, { label: string; suffix: string }[]> = {
+export const PACKAGES: Record<Os, { label: string; suffix: string }[]> = {
   linux: [
     { label: "AppImage", suffix: "_amd64.AppImage" },
     { label: ".deb", suffix: "_amd64.deb" },
@@ -17,6 +17,7 @@ export const PACKAGES: Record<Exclude<Os, "windows">, { label: string; suffix: s
     { label: "Apple silicon", suffix: "_aarch64.dmg" },
     { label: "Intel", suffix: "_x64.dmg" },
   ],
+  windows: [{ label: "Installer (.exe)", suffix: "_x64-setup.exe" }],
 };
 
 export function currentOs(): Os {

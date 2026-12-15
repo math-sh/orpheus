@@ -91,11 +91,10 @@ const en = {
     title: ["Download it once.", "It updates itself."],
     text: "No account. You only need git, plus Claude Code and/or Codex, already installed.",
     yours: "your system",
-    soon: "Coming soon",
     systems: {
       linux: "64-bit. Make the AppImage executable and run it, or install the package of your distribution.",
       mac: "Not signed by Apple yet: the first time, allow it in **System Settings → Privacy & Security → Open Anyway**.",
-      windows: "Orpheus doesn't run on Windows yet.",
+      windows: "64-bit, with Git for Windows installed. Not signed yet: if SmartScreen blocks it, choose **More info → Run anyway**.",
     },
     latest: "Latest version:",
     pending: "The first release is on its way.",
@@ -108,7 +107,7 @@ const en = {
     items: [
       ["Is Orpheus free?", "Yes. It is open source under the MIT license."],
       ["Which agents are supported?", "Claude Code and Codex, plus a plain terminal."],
-      ["Does it run on macOS or Windows?", "Linux and macOS. Windows is not supported yet."],
+      ["Does it run on macOS or Windows?", "Yes, on Linux, macOS and Windows. On Windows you need Git for Windows installed."],
       ["How do I update?", "You don't have to. Orpheus downloads new versions and installs them when you restart it. A .deb or .rpm install asks for your password."],
       ["What happens when I close the window?", "Agents run in a background daemon and keep working. They do not survive a reboot, but their conversations can be resumed."],
       ["Is there a mobile app?", "Not yet. It is on the roadmap."],
@@ -215,11 +214,10 @@ const pt: Copy = {
     title: ["Baixe uma vez.", "Ele se atualiza."],
     text: "Sem conta. Você só precisa do git e do Claude Code e/ou do Codex já instalados.",
     yours: "seu sistema",
-    soon: "Em breve",
     systems: {
       linux: "64 bits. Dê permissão de execução ao AppImage e rode, ou instale o pacote da sua distribuição.",
       mac: "Ainda sem assinatura da Apple: na primeira vez, libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.",
-      windows: "O Orpheus ainda não roda no Windows.",
+      windows: "64 bits, com o Git for Windows instalado. Ainda sem assinatura: se o SmartScreen bloquear, escolha **Mais informações → Executar assim mesmo**.",
     },
     latest: "Versão mais recente:",
     pending: "O primeiro release está a caminho.",
@@ -232,7 +230,7 @@ const pt: Copy = {
     items: [
       ["O Orpheus é gratuito?", "Sim. É código aberto, sob a licença MIT."],
       ["Quais agentes são suportados?", "Claude Code e Codex, além de um terminal comum."],
-      ["Roda no macOS ou no Windows?", "No Linux e no macOS. O Windows ainda não é suportado."],
+      ["Roda no macOS ou no Windows?", "Sim, no Linux, no macOS e no Windows. No Windows você precisa do Git for Windows instalado."],
       ["Como atualizo?", "Não precisa. O Orpheus baixa as versões novas e as instala quando você reinicia. Instalado por .deb ou .rpm, ele pede a sua senha."],
       ["O que acontece quando fecho a janela?", "Os agentes rodam num daemon em segundo plano e continuam trabalhando. Eles não sobrevivem a uma reinicialização do computador, mas as conversas podem ser retomadas."],
       ["Existe app para celular?", "Ainda não. Está no roadmap."],

@@ -32,17 +32,13 @@ export function Install({ t, lang }: { t: Copy; lang: Lang }) {
                 <p className="flex-1 text-[15px] leading-relaxed text-muted">
                   <Rich>{install.systems[os]}</Rich>
                 </p>
-                {os === "windows" ? (
-                  <p className="font-mono text-xs text-faint">{install.soon}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {PACKAGES[os].map((pack, n) => (
-                      <Button key={pack.suffix} href={downloadUrl(release, pack.suffix)} variant={os === mine && n === 0 ? "primary" : "secondary"}>
-                        {pack.label}
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {PACKAGES[os].map((pack, n) => (
+                    <Button key={pack.suffix} href={downloadUrl(release, pack.suffix)} variant={os === mine && n === 0 ? "primary" : "secondary"}>
+                      {pack.label}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </Reveal>
           ))}
