@@ -1,6 +1,5 @@
 //! End-to-end hub with fake agents (a script in place of claude).
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -13,9 +12,11 @@ use orpheus_core::daemon;
 use orpheus_core::launch::Programs;
 use orpheus_core::merge::{Blocker, Method};
 use orpheus_core::messages::{MessageKind, SendRequest};
+use orpheus_core::platform::canonical;
 use orpheus_core::question::Answer;
 use orpheus_core::settings::Settings;
 use orpheus_core::status::HookEvent;
+use orpheus_core::test_support::{script, sh_path, shell, true_program};
 use orpheus_core::{
     Agent, AgentState, Config, CreateAgent, Hub, HubEvent, RaceRequest, Runner, WorkerRequest,
     worktree,
@@ -30,7 +31,7 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let root = canonical(dir.path()).unwrap();
     let repo = root.join("repo");
     std::fs::create_dir(&repo).unwrap();
     for args in [
@@ -38,6 +39,8 @@ fn fixture() -> Fixture {
         &["config", "user.email", "test@example.com"],
         &["config", "user.name", "Test"],
         &["config", "commit.gpgsign", "false"],
+        // A global `core.autocrlf` would rewrite the files these tests compare.
+        &["config", "core.autocrlf", "false"],
     ] {
         worktree::git(&repo, args).unwrap();
     }
@@ -47,8 +50,7 @@ fn fixture() -> Fixture {
 
     // The fake agent echoes whatever it receives.
     let fake = root.join("fake-claude");
-    std::fs::write(&fake, "#!/bin/sh\nstty -echo\nexec cat\n").unwrap();
-    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&fake, "#!/bin/sh\nstty -echo\nexec cat\n");
 
     for name in ["dev", "reviewer"] {
         let bot = root.join("bots").join(name);
@@ -64,8 +66,8 @@ fn fixture() -> Fixture {
         cli_command: vec!["true".into()],
         programs: Programs {
             claude: fake.to_string_lossy().into_owned(),
-            codex: "true".into(),
-            shell: "sh".into(),
+            codex: true_program(),
+            shell: shell(),
             gh: root.join("gh").to_string_lossy().into_owned(),
         },
     })
@@ -126,7 +128,7 @@ fn worktree_and_diff() {
     let a = new_dev(&f, true);
     assert_eq!(a.branch.as_deref(), Some("fix-the-login"));
     let tree = Path::new(a.worktree.as_deref().unwrap());
-    assert!(tree.starts_with(f.dir.path().canonicalize().unwrap().join("worktrees")));
+    assert!(tree.starts_with(canonical(f.dir.path()).unwrap().join("worktrees")));
 
     std::fs::write(tree.join("a.txt"), "two\n").unwrap();
     std::fs::write(tree.join("new.txt"), "x\ny\n").unwrap();
@@ -409,10 +411,9 @@ fn bots_are_created_edited_and_moved_to_trash() {
 #[test]
 fn the_daemon_runs_agents_for_its_clients() {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let root = canonical(dir.path()).unwrap();
     let fake = root.join("fake-claude");
-    std::fs::write(&fake, "#!/bin/sh\nstty -echo\necho ready\nexec cat\n").unwrap();
-    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&fake, "#!/bin/sh\nstty -echo\necho ready\nexec cat\n");
     let config = Config {
         data_dir: root.join("data"),
         bots_dir: root.join("bots"),
@@ -420,8 +421,8 @@ fn the_daemon_runs_agents_for_its_clients() {
         cli_command: vec!["true".into()],
         programs: Programs {
             claude: fake.to_string_lossy().into_owned(),
-            codex: "true".into(),
-            shell: "sh".into(),
+            codex: true_program(),
+            shell: shell(),
             gh: root.join("gh").to_string_lossy().into_owned(),
         },
     };
@@ -486,8 +487,8 @@ fn the_daemon_runs_agents_for_its_clients() {
 fn an_exited_agent_resumes_its_conversation() {
     let f = fixture();
     // This fake also shows the arguments it received.
-    let fake = f.dir.path().canonicalize().unwrap().join("fake-claude");
-    std::fs::write(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n").unwrap();
+    let fake = canonical(f.dir.path()).unwrap().join("fake-claude");
+    script(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n");
 
     let a = new_dev(&f, false);
     assert!(f.hub.resume_agent(&a.id).is_err(), "still running");
@@ -516,8 +517,8 @@ fn an_exited_agent_resumes_its_conversation() {
 fn the_chat_is_read_from_the_transcript_and_resumes_the_agent() {
     let f = fixture();
     // This fake also shows the arguments it received.
-    let fake = f.dir.path().canonicalize().unwrap().join("fake-claude");
-    std::fs::write(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n").unwrap();
+    let fake = canonical(f.dir.path()).unwrap().join("fake-claude");
+    script(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n");
     let a = new_dev(&f, false);
     let none = f.hub.chat(&a.id, None, None).unwrap();
     assert!(none.entries.is_empty() && none.cursor.is_none() && !none.reset);
@@ -584,7 +585,7 @@ fn archived_agents_can_be_listed_and_restored() {
 #[test]
 fn settings_are_saved_and_used_by_new_agents() {
     let f = fixture();
-    let root = f.dir.path().canonicalize().unwrap();
+    let root = canonical(f.dir.path()).unwrap();
     assert_eq!(f.hub.settings(), Settings::default());
 
     let mut wanted = Settings {
@@ -609,8 +610,8 @@ fn settings_are_saved_and_used_by_new_agents() {
 #[test]
 fn the_requested_model_wins_and_reaches_the_agent() {
     let f = fixture();
-    let fake = f.dir.path().canonicalize().unwrap().join("fake-claude");
-    std::fs::write(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n").unwrap();
+    let fake = canonical(f.dir.path()).unwrap().join("fake-claude");
+    script(&fake, "#!/bin/sh\necho \"$*\"\nstty -echo\nexec cat\n");
     let a = f
         .hub
         .create_agent(CreateAgent {
@@ -1012,7 +1013,7 @@ fn a_worktree_is_prepared_once_its_commands_are_trusted() {
         f.repo.join(".orpheus.toml"),
         format!(
             "setup = \"echo preparing; touch .env.done\"\narchive = \"touch {}\"\nshared = [\"deps\"]\ncopy = [\".env\"]\n",
-            marker.display()
+            sh_path(&marker)
         ),
     )
     .unwrap();
@@ -1063,7 +1064,7 @@ fn a_failed_setup_shows_on_the_card_and_stops_with_the_agent() {
         f.repo.join(".orpheus.toml"),
         format!(
             "setup = \"sleep 30 & echo $! > {0}; wait\"\n",
-            child.display()
+            sh_path(&child)
         ),
     )
     .unwrap();
@@ -1086,9 +1087,11 @@ fn a_failed_setup_shows_on_the_card_and_stops_with_the_agent() {
     assert!(card.last_message.contains("exit 3"));
 
     until(|| std::fs::read_to_string(&child).is_ok_and(|s| s.ends_with('\n')));
+    #[cfg_attr(windows, allow(unused_variables))]
     let pid = std::fs::read_to_string(&child).unwrap();
     f.hub.kill_agent(&agent.id);
     // Gone, or a zombie waiting to be reaped. `ps` also works on macOS.
+    #[cfg(unix)]
     until(|| {
         let ps = std::process::Command::new("ps")
             .args(["-o", "stat=", "-p", pid.trim()])
@@ -1098,15 +1101,10 @@ fn a_failed_setup_shows_on_the_card_and_stops_with_the_agent() {
     });
 }
 
-fn script(path: &Path, text: &str) {
-    std::fs::write(path, text).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-}
-
 #[test]
 fn pull_request_feedback_goes_to_the_agent_and_resumes_it() {
     let f = fixture();
-    let root = f.dir.path().canonicalize().unwrap();
+    let root = canonical(f.dir.path()).unwrap();
     // Also prints the arguments, to see what a resume was started with.
     script(
         &root.join("fake-claude"),
@@ -1229,7 +1227,7 @@ fn an_automation_runs_when_due_unless_the_precheck_fails() {
 #[test]
 fn auto_fix_sends_each_new_failure_and_gives_up_after_three() {
     let f = fixture();
-    let root = f.dir.path().canonicalize().unwrap();
+    let root = canonical(f.dir.path()).unwrap();
     let head = root.join("head");
     std::fs::write(&head, "a").unwrap();
     script(
@@ -1242,7 +1240,7 @@ case "$1 $2" in
 "api graphql") echo '{{}}' ;;
 esac
 "#,
-            head.display()
+            sh_path(&head)
         ),
     );
     let agent = f
