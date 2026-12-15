@@ -24,6 +24,8 @@ export function ModelChip(props: {
   fallback?: string | null;
   icon?: boolean;
   wide?: boolean;
+  /** Fills the width of its field, like an input. */
+  full?: boolean;
 }) {
   const { family, value, fallback } = props;
   const catalog = useCatalog(family);
@@ -32,7 +34,7 @@ export function ModelChip(props: {
     <Popover
       label={props.label ?? "Model"}
       width={380}
-      className={`pick ${props.wide ? "wide" : ""}`}
+      className={`pick ${props.wide ? "wide" : ""} ${props.full ? "full" : ""}`}
       chip={
         <>
           {props.icon && <AgentIcon kind={family} />}

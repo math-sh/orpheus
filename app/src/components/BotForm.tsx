@@ -3,8 +3,14 @@ import { api, type Bot } from "../lib/ipc";
 import { useApp } from "../store/app";
 import { EFFORTS } from "../store/board";
 import { AvatarImage, GALLERY } from "./Sprite";
+import { AgentIcon } from "./AgentIcon";
+import { ModelChip } from "./ModelPicker";
 import { CloseButton, Dialog } from "./ui";
 
+const AGENTS = [
+  { id: "claude", label: "Claude", hint: "Claude Code, from Anthropic" },
+  { id: "codex", label: "Codex", hint: "Codex CLI, from OpenAI" },
+] as const;
 const VALID = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$/;
 
 export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name: string) => void; onDelete: () => void }) {
@@ -26,6 +32,14 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
         : "";
   const ready = !!name && !problem;
 
+  /** Each agent has its own models and efforts, so switching starts over from the defaults. */
+  const pickAgent = (next: "claude" | "codex") => {
+    if (next === agent) return;
+    setAgent(next);
+    setModel("");
+    if (!EFFORTS[next].includes(effort)) setEffort("");
+  };
+
   const save = () => {
     if (!ready) return;
     const spec = { name, role, agent, model: model || null, effort: EFFORTS[agent].includes(effort) ? effort : null, avatar };
@@ -37,47 +51,34 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
   };
 
   return (
-    <Dialog label={bot ? "Configure bot" : "New bot"} width={680} top={64} onClose={props.onClose} onConfirm={save}>
-      <div className="dhead">
-        <AvatarImage name={avatar} size={48} />
+    <Dialog label={bot ? "Configure bot" : "New bot"} width={720} top={64} onClose={props.onClose} onConfirm={save}>
+      <div className="bhead">
+        <span className="bavatar">
+          <AvatarImage name={avatar} size={48} />
+        </span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h2>{bot ? `Configure ${bot.name}` : "New bot"}</h2>
-          <span className="muted" style={{ fontSize: 13 }}>The name is its address: bot:{name || "name"}</span>
+          <span className="hint">{bot ? "Configure bot" : "New bot"}</span>
+          <h2 className="ell">bot:{name || "name"}</h2>
+          <span className="muted ell" style={{ fontSize: 13, display: "block" }}>{role || "No role yet. It is shown in the bot list."}</span>
         </div>
         <CloseButton onClick={props.onClose} />
       </div>
-      <div className="dbody" style={{ gap: 16, paddingTop: 18 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", gap: 12, alignItems: "start" }}>
+      <div className="dbody" style={{ gap: 24, padding: 24 }}>
+        <div className="bgrid">
           <Field label="Name">
-            <input className={`field mono ${problem ? "bad" : ""}`} value={name} placeholder="e.g. lume" readOnly={!!bot} autoFocus={!bot} onChange={(e) => setName(e.target.value)} />
-            {problem && <span className="err">{problem}</span>}
+            <span className={`bname ${problem ? "bad" : ""}`}>
+              <span className="mono muted">bot:</span>
+              <input value={name} placeholder="lume" readOnly={!!bot} autoFocus={!bot} aria-label="Name" onChange={(e) => setName(e.target.value)} />
+            </span>
+            {problem ? <span className="err">{problem}</span> : <span className="hint">{bot ? "The name is its address and cannot change." : "Its address. Letters, numbers, - and _."}</span>}
           </Field>
           <Field label="Role">
             <input className="field" value={role} maxLength={80} placeholder="In one line: what this bot does" onChange={(e) => setRole(e.target.value)} />
             <span className="hint">Shown in the bot list{bot ? "" : " and opens SOUL.md"}.</span>
           </Field>
         </div>
-        <Field label="Agent">
-          <div className="row">
-            {(["claude", "codex"] as const).map((a) => (
-              <button key={a} className={`opt ${agent === a ? "on" : ""}`} onClick={() => setAgent(a)}>{a === "claude" ? "Claude" : "Codex"}</button>
-            ))}
-          </div>
-        </Field>
-        <div style={{ display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", gap: 12, alignItems: "start" }}>
-          <Field label="Model">
-            <input className="field mono" value={model} placeholder="agent default" onChange={(e) => setModel(e.target.value)} />
-          </Field>
-          <Field label="Effort">
-            <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-              {["", ...EFFORTS[agent]].map((v) => (
-                <button key={v} className={`opt ${effort === v ? "on" : ""}`} onClick={() => setEffort(v)}>{v || "default"}</button>
-              ))}
-            </div>
-          </Field>
-        </div>
         <Field label="Avatar">
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="bavatars">
             {GALLERY.map((g) => (
               <button key={g} aria-label={g} aria-pressed={avatar === g} className={`av ${avatar === g ? "on" : ""}`} onClick={() => setAvatar(g)}>
                 <AvatarImage name={g} size={48} />
@@ -85,9 +86,43 @@ export function BotForm(props: { bot?: Bot; onClose: () => void; onSaved: (name:
             ))}
           </div>
         </Field>
+        <Field label="Agent">
+          <div className="bagents">
+            {AGENTS.map((a) => (
+              <button key={a.id} type="button" aria-pressed={agent === a.id} className={`bagent ${agent === a.id ? "on" : ""}`} onClick={() => pickAgent(a.id)}>
+                <span className="ic">
+                  <AgentIcon kind={a.id} size={20} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>{a.label}</b>
+                  <span className="hint" style={{ display: "block" }}>{a.hint}</span>
+                </span>
+                <span className="radio" />
+              </button>
+            ))}
+          </div>
+        </Field>
+        <div className="bgrid">
+          <Field label="Model">
+            <ModelChip label="Model" family={agent} value={model} onPick={setModel} icon full />
+            <span className="hint">The same list as in Settings and New task.</span>
+          </Field>
+          <Field label="Effort">
+            <div className="seg" role="group" aria-label="Effort">
+              {["", ...EFFORTS[agent]].map((v) => (
+                <button key={v} type="button" aria-pressed={effort === v} className={effort === v ? "on" : ""} onClick={() => setEffort(v)}>{v || "default"}</button>
+              ))}
+            </div>
+            <span className="hint">How hard it thinks before answering.</span>
+          </Field>
+        </div>
       </div>
       <div className="dfoot">
-        {bot && <button className="btn danger" style={{ marginRight: "auto" }} onClick={props.onDelete}>Delete bot</button>}
+        {bot ? (
+          <button className="btn danger" style={{ marginRight: "auto" }} onClick={props.onDelete}>Delete bot</button>
+        ) : (
+          <span className="hint" style={{ marginRight: "auto" }}>Creates a folder with SOUL.md in ~/.orpheus/bots</span>
+        )}
         <button className="btn ghost" onClick={props.onClose}>Cancel</button>
         <button className="btn white" disabled={!ready} onClick={save}>
           {bot ? "Save" : "Create bot"}<span className="kbd">Ctrl Enter</span>
