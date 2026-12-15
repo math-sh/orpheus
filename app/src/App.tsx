@@ -74,7 +74,7 @@ export default function App() {
         <Welcome />
       ) : (
         <>
-          <Sidebar />
+          {view.name !== "settings" && <Sidebar />}
           {view.name === "board" && <Board />}
           {view.name === "agent" && <AgentView key={view.id} id={view.id} initialTab={view.tab} />}
           {view.name === "race" && <RaceView key={view.id} race={view.id} />}
