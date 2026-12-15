@@ -685,7 +685,9 @@ fn a_pull_request_needs_commits_a_clean_tree_and_a_remote() {
 
     let draft = f.hub.pr_draft(&a.id).unwrap();
     assert_eq!(draft.base, "main");
-    assert_eq!(draft.body, "- b.txt");
+    // The agent's last message leads the body, and the startup timer can
+    // replace it on a slow machine, so only the commit list is checked.
+    assert!(draft.body.ends_with("- b.txt"), "{}", draft.body);
     f.hub.shutdown();
 }
 
