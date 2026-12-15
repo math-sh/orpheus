@@ -289,6 +289,19 @@ pub struct Tree {
 }
 
 impl Tree {
+    /// Asks the process and what it started to stop, and returns whether it
+    /// did: Windows has no polite signal, so there only `kill` ends them.
+    pub fn terminate(&self) -> bool {
+        #[cfg(unix)]
+        {
+            // SAFETY: the child leads its own group and has not been reaped.
+            unsafe { libc::killpg(self.group as libc::pid_t, libc::SIGTERM) };
+            true
+        }
+        #[cfg(windows)]
+        false
+    }
+
     /// Call before `wait`: a reaped process may have had its id reused.
     pub fn kill(&self, child: &mut Child) {
         #[cfg(unix)]
@@ -309,6 +322,18 @@ impl Tree {
 
 /// Starts `command` as the head of a tree that `Tree::kill` can end.
 pub fn spawn_tree(command: &mut Command) -> io::Result<(Child, Tree)> {
+    spawn_in_tree(command, false)
+}
+
+/// Like `spawn_tree`, but on Windows the tree ends with the process that
+/// started it, even if that one is killed: a server must not outlive the app.
+pub fn spawn_tree_bound(command: &mut Command) -> io::Result<(Child, Tree)> {
+    spawn_in_tree(command, true)
+}
+
+fn spawn_in_tree(command: &mut Command, bound: bool) -> io::Result<(Child, Tree)> {
+    #[cfg(unix)]
+    let _ = bound;
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -325,6 +350,7 @@ pub fn spawn_tree(command: &mut Command) -> io::Result<(Child, Tree)> {
             .spawn()?;
         let job = Job::new()
             .ok()
+            .filter(|j| !bound || j.kill_on_close().is_ok())
             .filter(|j| j.assign(child.as_raw_handle()).is_ok());
         Ok((child, Tree { job }))
     }
@@ -340,7 +366,9 @@ mod job {
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, TerminateJobObject,
     };
 
     /// A Windows job object: the way to end a process together with its children.
@@ -363,6 +391,27 @@ mod job {
         pub fn assign(&self, process: RawHandle) -> io::Result<()> {
             // SAFETY: both handles are open for the duration of the call.
             if unsafe { AssignProcessToJobObject(self.0, process as HANDLE) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        }
+
+        /// The processes of the job end when the last handle to it closes,
+        /// which the system also does when the owner dies.
+        pub fn kill_on_close(&self) -> io::Result<()> {
+            // SAFETY: the struct is plain data, all zeroes is a valid value.
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            // SAFETY: `info` is as large as the size passed with it.
+            let done = unsafe {
+                SetInformationJobObject(
+                    self.0,
+                    JobObjectExtendedLimitInformation,
+                    (&raw const info).cast(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                )
+            };
+            if done == 0 {
                 return Err(io::Error::last_os_error());
             }
             Ok(())
