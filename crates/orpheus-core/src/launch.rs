@@ -51,9 +51,19 @@ impl Default for Programs {
             claude: "claude".into(),
             codex: "codex".into(),
             gh: "gh".into(),
-            shell: std::env::var("SHELL").unwrap_or_else(|_| "bash".into()),
+            shell: default_shell(),
         }
     }
+}
+
+/// The shell of the "shell" agents. Git Bash on Windows, which has no `SHELL`.
+fn default_shell() -> String {
+    if cfg!(windows) {
+        return crate::platform::shell_program()
+            .to_string_lossy()
+            .into_owned();
+    }
+    std::env::var("SHELL").unwrap_or_else(|_| "bash".into())
 }
 
 const HOOK_EVENTS: [&str; 10] = [
@@ -127,7 +137,12 @@ const MESSAGING_GUIDE: &str = "\
 - Hand the work off: `orpheus send --to bot:<name> --type handoff --worktree <branch> --subject \"...\" --body-file <file>`.
 - See who is running: `orpheus ls`.";
 
+/// Quotes a path for the command of a hook. On Windows the shell that runs it
+/// is Git Bash or cmd, and only double quotes and forward slashes suit both.
 fn shell_quote(s: &str) -> String {
+    if cfg!(windows) {
+        return format!("\"{}\"", s.replace('\\', "/"));
+    }
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
@@ -229,7 +244,10 @@ exec "$@"
 
 pub fn after_setup(program: String, args: Vec<String>) -> (String, Vec<String>) {
     let wrapper = ["-c", SETUP_SCRIPT, "sh", &program].map(String::from);
-    ("sh".into(), wrapper.into_iter().chain(args).collect())
+    let shell = crate::platform::shell_program()
+        .to_string_lossy()
+        .into_owned();
+    (shell, wrapper.into_iter().chain(args).collect())
 }
 
 pub fn command(programs: &Programs, l: Launch<'_>) -> Result<(String, Vec<String>)> {
@@ -381,6 +399,11 @@ mod tests {
         );
     }
 
+    /// What `shell_quote` wraps a path in.
+    fn quote_mark() -> char {
+        if cfg!(windows) { '"' } else { '\'' }
+    }
+
     #[test]
     fn the_status_line_keeps_how_the_user_draws_theirs() {
         let mut settings = claude_settings(Path::new("/x/orpheus"), false);
@@ -388,7 +411,7 @@ mod tests {
         keep_status_line_options(&mut settings, &user);
         assert_eq!(
             settings["statusLine"],
-            json!({"type": "command", "command": "'/x/orpheus' statusline", "padding": 2})
+            json!({"type": "command", "command": format!("{q}/x/orpheus{q} statusline", q = quote_mark()), "padding": 2})
         );
     }
 }

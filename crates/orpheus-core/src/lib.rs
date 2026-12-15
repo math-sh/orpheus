@@ -15,6 +15,7 @@ pub mod launch;
 pub mod merge;
 pub mod messages;
 pub mod models;
+pub mod platform;
 pub mod prices;
 pub mod project_config;
 pub mod pty;
@@ -25,6 +26,8 @@ pub mod spend;
 pub mod status;
 pub mod status_line;
 pub mod store;
+#[doc(hidden)]
+pub mod test_support;
 pub mod usage;
 pub mod worktree;
 

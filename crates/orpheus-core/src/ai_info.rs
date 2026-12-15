@@ -21,7 +21,7 @@ pub struct Homes {
 impl Homes {
     pub fn from_env() -> Homes {
         let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
-        let user = PathBuf::from(var("HOME").unwrap_or_default());
+        let user = crate::platform::home_dir().unwrap_or_default();
         Homes {
             claude: var("CLAUDE_CONFIG_DIR").map_or_else(|| user.join(".claude"), PathBuf::from),
             codex: var("CODEX_HOME").map_or_else(|| user.join(".codex"), PathBuf::from),
@@ -167,10 +167,20 @@ fn claude(info: &mut AgentInfo, agent: &Agent, cwd: &Path, root: &Path, homes: &
     if let Some(state) = json(info, &state) {
         servers(info, "user", &state["mcpServers"]);
         // A worktree is filed under the repository it came from.
-        let mut keys = vec![agent.project.as_str(), agent.cwd.as_str()];
+        // Claude Code files Windows folders with forward slashes.
+        let mut keys = vec![agent.project.clone(), agent.cwd.clone()];
+        keys.extend(
+            keys.iter()
+                .map(|k| k.replace('\\', "/"))
+                .collect::<Vec<_>>(),
+        );
         keys.dedup();
         for key in keys {
-            servers(info, "local", &state["projects"][key]["mcpServers"]);
+            servers(
+                info,
+                "local",
+                &state["projects"][key.as_str()]["mcpServers"],
+            );
         }
     }
     if let Some(file) = json(info, &root.join(".mcp.json")) {
@@ -610,7 +620,13 @@ mod tests {
                 codex: self.path("home/.codex"),
             };
             let orpheus = launch::claude_settings(Path::new("/x/orpheus"), true);
-            collect(&agent, &self.path("bots"), &homes, &orpheus)
+            let mut info = collect(&agent, &self.path("bots"), &homes, &orpheus);
+            // The agent looks in every folder above its own, and the system's
+            // temp folder may sit inside the home of whoever runs the tests.
+            let ours = |d: &Doc| Path::new(&d.path).starts_with(self.dir.path());
+            info.memory.retain(ours);
+            info.rules.retain(ours);
+            info
         }
     }
 

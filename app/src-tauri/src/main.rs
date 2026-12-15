@@ -1,11 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+#[cfg(windows)]
+mod console;
 mod env;
 mod tray;
 mod update;
 
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -16,6 +19,7 @@ use anyhow::{Context, Result};
 use orpheus_core::client::Client;
 use orpheus_core::daemon;
 use orpheus_core::launch::Programs;
+use orpheus_core::platform;
 use orpheus_core::settings::{Notifications, Settings};
 use orpheus_core::{Agent, AgentState, Config, HubEvent};
 use serde_json::Value;
@@ -29,6 +33,8 @@ fn main() {
     // the background process that runs them (`orpheus-app daemon`).
     let mut args: Vec<_> = std::env::args_os().collect();
     if args.get(1).is_some_and(|a| a == "cli") {
+        #[cfg(windows)]
+        console::attach_to_parent();
         args.remove(1);
         std::process::exit(orpheus_cli::run(args));
     }
@@ -79,10 +85,12 @@ fn main() {
 
 /// `ORPHEUS_HOME` keeps everything inside a single folder, for tests.
 fn config() -> Result<Config> {
-    let home = PathBuf::from(std::env::var("HOME")?);
     let (data_dir, root) = match std::env::var_os("ORPHEUS_HOME") {
         Some(dir) => (PathBuf::from(&dir).join("data"), PathBuf::from(dir)),
-        None => (home.join(".local/share/orpheus"), home.join(".orpheus")),
+        None => {
+            let home = platform::home_dir().context("cannot find the home folder")?;
+            (platform::default_data_dir(&home), home.join(".orpheus"))
+        }
     };
     let exe = std::env::current_exe()?.to_string_lossy().into_owned();
     Ok(Config {
@@ -146,11 +154,21 @@ fn spawn_daemon(data_dir: &Path) -> Result<()> {
         .stdout(log.try_clone()?)
         .stderr(log);
     // SAFETY: `setsid` is async-signal-safe and touches no memory of the parent.
+    #[cfg(unix)]
     unsafe {
         command.pre_exec(|| {
             libc::setsid();
             Ok(())
         });
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(
+            platform::DETACHED_PROCESS
+                | platform::CREATE_NEW_PROCESS_GROUP
+                | platform::CREATE_NO_WINDOW,
+        );
     }
     let mut child = command.spawn().context("starting the Orpheus daemon")?;
     std::thread::spawn(move || child.wait());

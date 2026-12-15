@@ -232,7 +232,10 @@ struct Pending {
 
 pub struct Hub {
     config: Config,
+    /// What the agents' hooks run.
     cli: PathBuf,
+    /// The same for scripts run by sh, which is what `ORPHEUS_CLI` holds.
+    cli_sh: PathBuf,
     inner: Mutex<Inner>,
     store: Mutex<Store>,
     settings: Mutex<Settings>,
@@ -259,7 +262,7 @@ impl Hub {
     pub fn start(config: Config) -> Result<Arc<Hub>> {
         std::fs::create_dir_all(config.data_dir.join("bin"))?;
         std::fs::create_dir_all(&config.bots_dir)?;
-        let cli = write_cli_script(&config.data_dir.join("bin"), &config.cli_command)?;
+        let (cli, cli_sh) = write_cli_script(&config.data_dir.join("bin"), &config.cli_command)?;
         let store = Store::open(&config.data_dir.join("orpheus.db"))?;
 
         let mut inner = Inner::default();
@@ -283,6 +286,7 @@ impl Hub {
             models: Mutex::default(),
             config,
             cli,
+            cli_sh,
             inner: Mutex::new(inner),
             store: Mutex::new(store),
             listener: OnceLock::new(),
@@ -337,7 +341,7 @@ impl Hub {
         let root = worktree::repo_root(Path::new(path))
             .map(|p| p.to_string_lossy().into_owned())
             .or_else(|_| {
-                let p = std::fs::canonicalize(path)?;
+                let p = crate::platform::canonical(Path::new(path))?;
                 anyhow::ensure!(p.is_dir(), "{path} is not a folder");
                 Ok::<_, anyhow::Error>(p.to_string_lossy().into_owned())
             })?;
@@ -881,7 +885,7 @@ impl Hub {
             },
         )?;
         let token = uuid::Uuid::new_v4().to_string();
-        let path = std::env::var("PATH").unwrap_or_default();
+        let path = agent_path(&self.config.data_dir.join("bin"));
         let (program, args) = match setup {
             Some(_) => launch::after_setup(program, args),
             None => (program, args),
@@ -890,16 +894,17 @@ impl Hub {
             ("ORPHEUS_HOOK_URL".to_string(), self.url().to_string()),
             ("ORPHEUS_TOKEN".to_string(), token.clone()),
             ("ORPHEUS_AGENT_ID".to_string(), id.clone()),
-            (
-                "PATH".to_string(),
-                format!("{}:{path}", self.config.data_dir.join("bin").display()),
-            ),
+            ("PATH".to_string(), path),
         ];
         if let Some(command) = setup {
             env.push(("ORPHEUS_SETUP".into(), command.to_string()));
             env.push((
                 "ORPHEUS_CLI".into(),
-                self.cli.to_string_lossy().into_owned(),
+                if cfg!(windows) {
+                    self.cli_sh.to_string_lossy().replace('\\', "/")
+                } else {
+                    self.cli_sh.to_string_lossy().into_owned()
+                },
             ));
         }
 
@@ -1093,15 +1098,27 @@ impl Hub {
         force: bool,
     ) -> Result<()> {
         let agent = self.agent(id)?;
+        let stop = || {
+            if agent.state != AgentState::Exited {
+                self.escalate(id, "was archived");
+            }
+            self.kill_agent(id);
+        };
+        let mut stopped = false;
         // Kill only after git agrees to remove: if it refuses, the agent keeps running.
+        // Windows cannot delete the folder a process works in, so there the agent
+        // stops first; `run_archive` has already refused a tree with changes.
         if remove_worktree && let Some(dir) = &agent.worktree {
             self.run_archive(&agent.project, Path::new(dir), force)?;
+            if cfg!(windows) {
+                stop();
+                stopped = true;
+            }
             worktree::remove(Path::new(&agent.project), Path::new(dir), force)?;
         }
-        if agent.state != AgentState::Exited {
-            self.escalate(id, "was archived");
+        if !stopped {
+            stop();
         }
-        self.kill_agent(id);
         {
             let mut inner = self.inner.lock().unwrap();
             inner.agents.remove(id);
@@ -2064,18 +2081,48 @@ fn display_name(a: &Agent) -> String {
     }
 }
 
-/// A fixed script avoids depending on a second installed binary.
-fn write_cli_script(bin: &Path, command: &[String]) -> Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let quoted: Vec<String> = command
-        .iter()
-        .map(|a| format!("'{}'", a.replace('\'', r"'\''")))
-        .collect();
-    let path = bin.join("orpheus");
+/// The `PATH` of the agents: our `bin` folder first, so they find `orpheus`.
+fn agent_path(bin: &Path) -> String {
+    let rest = std::env::var_os("PATH").unwrap_or_default();
+    let all = std::iter::once(bin.to_path_buf()).chain(std::env::split_paths(&rest));
+    std::env::join_paths(all)
+        .map(|joined| joined.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| {
+            let separator = if cfg!(windows) { ';' } else { ':' };
+            format!("{}{separator}{}", bin.display(), rest.to_string_lossy())
+        })
+}
+
+/// A fixed script avoids depending on a second installed binary. Returns the
+/// one hooks run and the one `sh` runs, which are the same file on Unix. On
+/// Windows hooks get `orpheus.cmd`, which every shell can start, and the agent's
+/// Git Bash gets the `orpheus` script.
+fn write_cli_script(bin: &Path, command: &[String]) -> Result<(PathBuf, PathBuf)> {
+    // Git Bash reads `C:/x` and `C:\x` alike, but a backslash in single quotes
+    // is not an escape: forward slashes keep the script plain.
+    let sh_arg = |a: &String| {
+        let a = if cfg!(windows) {
+            a.replace('\\', "/")
+        } else {
+            a.clone()
+        };
+        format!("'{}'", a.replace('\'', r"'\''"))
+    };
+    let quoted: Vec<String> = command.iter().map(sh_arg).collect();
+    let sh = bin.join("orpheus");
     std::fs::write(
-        &path,
+        &sh,
         format!("#!/bin/sh\nexec {} \"$@\"\n", quoted.join(" ")),
     )?;
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
-    Ok(path)
+    crate::platform::make_executable(&sh)?;
+    if !cfg!(windows) {
+        return Ok((sh.clone(), sh));
+    }
+    let cmd = bin.join("orpheus.cmd");
+    let line: Vec<String> = command
+        .iter()
+        .map(|a| format!("\"{}\"", a.replace('%', "%%")))
+        .collect();
+    std::fs::write(&cmd, format!("@{} %*\r\n", line.join(" ")))?;
+    Ok((cmd, sh))
 }
