@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 // Marks understood by <Rich>: `code`, **bold**, *your turn* (amber).
 const en = {
   title: "Orpheus: step in when it's your turn",
-  nav: { board: "Board", review: "Review", teams: "Teams", faq: "FAQ", install: "Download", lang: "Language" },
+  description: "Free, open-source desktop workspace for AI coding agents. Run Claude Code and Codex side by side on Linux, macOS and Windows and see which one is waiting for you.",
+  nav: { menu: "Menu", board: "Board", review: "Review", teams: "Teams", faq: "FAQ", install: "Download", lang: "Language" },
   hero: {
     alt: "Pixel art: Filo, a small bird, singing beside a giant lyre under the moon, its middle string lit amber",
     badge: "NEW",
@@ -12,8 +13,13 @@ const en = {
     line2: "Step in when it's *your turn.*",
     text: "Orpheus is a desktop workspace for AI coding agents. Run Claude Code and Codex side by side, each on its own branch, and see at a glance which one is waiting for you.",
     download: "Download",
+    downloadFor: "Download for",
+    alsoFor: "Also for:",
+    send: "Copy the link for your computer",
+    copied: "Link copied",
+    mobileNote: "Orpheus runs on Linux, macOS and Windows computers.",
     github: "View on GitHub",
-    meta: "Free and open source · MIT · Linux and macOS · early stage",
+    meta: "Free and open source · MIT · Linux, macOS and Windows · early stage",
   },
   board: {
     mascot: "Filo, the Orpheus mascot",
@@ -126,7 +132,8 @@ export type Copy = typeof en;
 // The app's interface is in English, so button names stay as they appear there.
 const pt: Copy = {
   title: "Orpheus: entre em cena quando for a sua vez",
-  nav: { board: "Quadro", review: "Revisão", teams: "Equipes", faq: "FAQ", install: "Baixar", lang: "Idioma" },
+  description: "Ambiente gratuito e de código aberto para agentes de IA. Rode o Claude Code e o Codex lado a lado no Linux, macOS e Windows e veja qual espera por você.",
+  nav: { menu: "Menu", board: "Quadro", review: "Revisão", teams: "Equipes", faq: "FAQ", install: "Baixar", lang: "Idioma" },
   hero: {
     alt: "Pixel art: Filo, um passarinho, cantando ao lado de uma lira gigante sob a lua, com a corda do meio acesa em âmbar",
     badge: "NOVO",
@@ -135,8 +142,13 @@ const pt: Copy = {
     line2: "Entre em cena quando for a *sua vez.*",
     text: "O Orpheus é um ambiente de trabalho para agentes de IA que programam. Rode o Claude Code e o Codex lado a lado, cada um no seu branch, e veja num relance qual deles espera por você.",
     download: "Baixar",
+    downloadFor: "Baixar para",
+    alsoFor: "Também para:",
+    send: "Copiar o link para o computador",
+    copied: "Link copiado",
+    mobileNote: "O Orpheus roda em computadores com Linux, macOS e Windows.",
     github: "Ver no GitHub",
-    meta: "Gratuito e de código aberto · MIT · Linux e macOS · estágio inicial",
+    meta: "Gratuito e de código aberto · MIT · Linux, macOS e Windows · estágio inicial",
   },
   board: {
     mascot: "Filo, o mascote do Orpheus",
@@ -246,22 +258,30 @@ const pt: Copy = {
 
 export type Lang = "en" | "pt";
 
-const copies: Record<Lang, Copy> = { en, pt };
-const tags: Record<Lang, string> = { en: "en", pt: "pt-BR" };
+export const copies: Record<Lang, Copy> = { en, pt };
+export const tags: Record<Lang, string> = { en: "en", pt: "pt-BR" };
+/** Each language has its own prerendered page, so search engines can list both. */
+export const paths: Record<Lang, string> = { en: "/", pt: "/pt/" };
 const KEY = "orpheus-lang";
 
 function initialLang(): Lang {
+  if (location.pathname.startsWith("/pt")) return "pt";
   const saved = localStorage.getItem(KEY);
   if (saved === "en" || saved === "pt") return saved;
   return navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en";
 }
 
-export function useLang() {
-  const [lang, setLang] = useState<Lang>(initialLang);
+export function useLang(initial?: Lang) {
+  const [lang, setLang] = useState<Lang>(() => initial ?? initialLang());
   useEffect(() => {
-    localStorage.setItem(KEY, lang);
     document.documentElement.lang = tags[lang];
     document.title = copies[lang].title;
   }, [lang]);
-  return { lang, setLang, t: copies[lang] };
+  // Only a choice made here is saved and moves the address, not the visit to a page.
+  const choose = (next: Lang) => {
+    localStorage.setItem(KEY, next);
+    history.replaceState(null, "", paths[next] + location.hash);
+    setLang(next);
+  };
+  return { lang, setLang: choose, t: copies[lang] };
 }
