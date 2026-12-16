@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::github;
 use crate::worktree::{current_branch, git};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Blocker {
     /// There are uncommitted changes in the agent's worktree.
@@ -24,7 +24,7 @@ pub enum Blocker {
     Empty,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MergePlan {
     pub branch: String,
     pub base: String,
@@ -35,7 +35,7 @@ pub struct MergePlan {
     pub blocker: Option<Blocker>,
 }
 
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Method {
     #[default]
@@ -107,7 +107,7 @@ pub fn plan(repo: &Path, tree: &Path, branch: &str, base: &str) -> Result<MergeP
     })
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PrDraft {
     pub body: String,
     pub base: String,

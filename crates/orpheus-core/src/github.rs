@@ -32,7 +32,7 @@ pub fn run(program: &str, dir: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Passed,
@@ -41,7 +41,7 @@ pub enum Outcome {
     Skipped,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Check {
     /// What identifies it on this commit, to pick it and to remember it was sent.
     pub key: String,
@@ -53,7 +53,7 @@ pub struct Check {
     pub sent: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Comment {
     pub key: String,
     pub author: String,
@@ -66,7 +66,7 @@ pub struct Comment {
     pub sent: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PrStatus {
     pub number: u64,
     pub url: String,
@@ -75,7 +75,7 @@ pub struct PrStatus {
     pub comments: Vec<Comment>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Issue {
     pub number: u64,
     pub title: String,

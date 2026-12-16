@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{CreateAgent, Hub, is_free};
 use crate::agent::AgentState;
@@ -16,7 +16,7 @@ const PRECHECK_WAIT: Duration = Duration::from_secs(60);
 const RUNS_SHOWN: u32 = 20;
 
 /// An automation as the screen shows it.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Scheduled {
     #[serde(flatten)]
     pub automation: Automation,
