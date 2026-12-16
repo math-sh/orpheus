@@ -133,12 +133,19 @@ fn claude(programs: &Programs, dir: &Path) -> Result<Catalog> {
         ],
         request,
         dir,
+        LIMIT,
     )?;
     parse_claude(&out)
 }
 
 fn codex(programs: &Programs, dir: &Path) -> Result<Catalog> {
-    parse_codex(&capture(&programs.codex, &["debug", "models"], "", dir)?)
+    parse_codex(&capture(
+        &programs.codex,
+        &["debug", "models"],
+        "",
+        dir,
+        LIMIT,
+    )?)
 }
 
 fn text(value: &Value) -> String {
@@ -275,7 +282,13 @@ fn parse_codex(out: &str) -> Result<Catalog> {
 
 /// Runs a program with `input` and returns what it printed, killing it and what
 /// it started if it takes too long.
-fn capture(program: &str, args: &[&str], input: &str, dir: &Path) -> Result<String> {
+pub(crate) fn capture(
+    program: &str,
+    args: &[&str],
+    input: &str,
+    dir: &Path,
+    limit: Duration,
+) -> Result<String> {
     let (target, leading) = crate::platform::launch_target(program);
     let (mut child, tree) = crate::platform::spawn_tree(
         Command::new(target)
@@ -298,7 +311,7 @@ fn capture(program: &str, args: &[&str], input: &str, dir: &Path) -> Result<Stri
         let read = stdout.read_to_string(&mut out);
         let _ = send.send(read.map(|_| out));
     });
-    let out = done.recv_timeout(LIMIT);
+    let out = done.recv_timeout(limit);
     if out.is_err() {
         tree.kill(&mut child);
     }
