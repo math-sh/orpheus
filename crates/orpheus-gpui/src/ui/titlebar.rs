@@ -90,6 +90,7 @@ pub fn title_for_view(view: &View, agent_title: Option<&str>) -> String {
 
 fn control_button(
     id: impl Into<ElementId>,
+    group: SharedString,
     button: WindowButton,
     maximized: bool,
     active: bool,
@@ -108,9 +109,22 @@ fn control_button(
             false,
         ),
     };
+    let hover_icon_color = if is_close {
+        theme::del()
+    } else {
+        theme::text()
+    };
+    let icon = svg()
+        .data(bytes)
+        .size(px(12.0))
+        .text_color(icon_color)
+        .group_hover(group.clone(), move |style| {
+            style.text_color(hover_icon_color)
+        });
 
     div()
         .id(id)
+        .group(group)
         .w(px(26.0))
         .h(px(26.0))
         .rounded(px(6.0))
@@ -118,14 +132,13 @@ fn control_button(
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .text_color(icon_color)
         .window_control_area(area)
         .when(is_close, |d| {
-            d.hover(|s| s.bg(theme::del_soft()).text_color(theme::del()))
-                .active(|s| s.bg(theme::del()).text_color(theme::del_ink()))
+            d.hover(|s| s.bg(theme::del_soft()))
+                .active(|s| s.bg(theme::del()))
         })
         .when(!is_close, |d| {
-            d.hover(|s| s.bg(theme::s3()).text_color(theme::text()))
+            d.hover(|s| s.bg(theme::s3()))
                 .active(|s| s.bg(theme::line()))
         })
         .on_mouse_down(MouseButton::Left, |_, _, cx| {
@@ -136,7 +149,7 @@ fn control_button(
             WindowButton::Minimize => window.minimize_window(),
             WindowButton::Maximize => window.zoom_window(),
         })
-        .child(svg().data(bytes).size(px(12.0)))
+        .child(icon)
         .into_any_element()
 }
 
@@ -159,7 +172,8 @@ fn render_button_group(
         .flex_none()
         .children(buttons.iter().map(|&button| {
             let id = format!("{prefix}-{}", button.id());
-            control_button(id, button, maximized, active)
+            let group = SharedString::from(id.clone());
+            control_button(id, group, button, maximized, active)
         }))
         .into_any_element()
 }
