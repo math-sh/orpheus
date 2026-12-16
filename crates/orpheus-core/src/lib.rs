@@ -15,6 +15,7 @@ pub mod launch;
 pub mod merge;
 pub mod messages;
 pub mod models;
+mod naming;
 pub mod platform;
 pub mod prices;
 pub mod project_config;

@@ -1,9 +1,10 @@
-// The office floor plan: three rooms side by side (work, kitchen, lounge), in tiles.
+// The office floor plan: one long hall (work, then kitchen and dining, then lounge), in tiles.
+// It is a square grid; `iso.ts` is what makes it look isometric.
 
 export const TILE = 16;
 
 export type Dir = "down" | "up" | "left" | "right";
-export type RoomKind = "work" | "kitchen" | "lounge";
+export type ZoneKind = "work" | "kitchen" | "hall" | "lounge";
 export type SpotKind = "coffee" | "water" | "kitchen-seat" | "sofa" | "window" | "shelf";
 
 export interface Tile {
@@ -11,27 +12,39 @@ export interface Tile {
   y: number;
 }
 
-export interface Room {
-  kind: RoomKind;
-  /** First column of floor and how many columns, walls excluded. */
+/** An area of the hall with its own floor. */
+export interface Zone {
+  kind: ZoneKind;
   x: number;
+  y: number;
   w: number;
+  h: number;
 }
 
 export type FurnitureKind =
-  | "desk" | "chair" | "coffee" | "water" | "counter" | "table" | "stool"
-  | "sofa" | "plant" | "shelf" | "coffee-table" | "fridge" | "lamp" | "pingpong" | "rug"
-  | "window" | "whiteboard" | "poster" | "painting" | "clock";
+  | "desk" | "chair" | "stool" | "column" | "amphora" | "olive" | "brazier" | "lyre"
+  | "long-table" | "low-table" | "chess" | "triclinium" | "rug" | "rug-cream"
+  | "counter" | "oven" | "fountain" | "amphora-shelf" | "scroll-shelf";
 
 export interface Furniture {
   kind: FurnitureKind;
-  /** Top-left tile of the footprint; wall items only use `x`. */
+  /** First tile of the footprint. */
   x: number;
   y: number;
   w: number;
   h: number;
   /** Whose desk this is. */
   owner?: string;
+}
+
+/** Something hanging on one of the two back walls. */
+export interface WallItem {
+  kind: "window" | "notice";
+  /** `back` runs along x, `side` along y. */
+  wall: "back" | "side";
+  /** First tile it covers along its wall, and how many. */
+  at: number;
+  w: number;
 }
 
 export interface Seat {
@@ -47,13 +60,10 @@ export interface Spot extends Seat {
 export interface Office {
   cols: number;
   rows: number;
-  rooms: Room[];
-  /** Columns of the walls between rooms, and the rows left open as doors. */
-  dividers: number[];
-  door: { y: number; h: number };
+  zones: Zone[];
   walkable: boolean[];
   furniture: Furniture[];
-  wallItems: Furniture[];
+  wallItems: WallItem[];
   /** Where each bot works, by name. */
   desks: Record<string, Seat>;
   spots: Spot[];
@@ -82,7 +92,7 @@ const PER_ROW = 3;
 const PER_BLOCK = 9;
 const BLOCK_W = 9;
 const FLOOR_ROWS = 13;
-const KITCHEN_W = 9;
+const HALL_W = 11;
 const LOUNGE_W = 10;
 
 export function buildOffice(order: (string | null)[]): Office {
@@ -90,26 +100,25 @@ export function buildOffice(order: (string | null)[]): Office {
   const blocks = Math.ceil(count / PER_BLOCK);
   const workW = blocks * BLOCK_W + 2;
   const rows = WALL_ROWS + FLOOR_ROWS + 1;
+  const top = WALL_ROWS;
 
-  const rooms: Room[] = [];
-  let x = 1;
-  for (const [kind, w] of [["work", workW], ["kitchen", KITCHEN_W], ["lounge", LOUNGE_W]] as const) {
-    rooms.push({ kind, x, w });
-    x += w + 1;
-  }
-  const cols = x;
-  const dividers = [rooms[1].x - 1, rooms[2].x - 1];
-  const door = { y: rows - 5, h: 3 };
+  const w0 = 1;
+  const h0 = w0 + workW;
+  const l0 = h0 + HALL_W;
+  const cols = l0 + LOUNGE_W + 1;
+  const zones: Zone[] = [
+    { kind: "work", x: w0, y: top, w: workW, h: FLOOR_ROWS },
+    { kind: "kitchen", x: h0, y: top, w: HALL_W, h: 4 },
+    { kind: "hall", x: h0, y: top + 4, w: HALL_W, h: FLOOR_ROWS - 4 },
+    { kind: "lounge", x: l0, y: top, w: LOUNGE_W, h: FLOOR_ROWS },
+  ];
 
   const walkable = new Array<boolean>(cols * rows).fill(false);
-  for (const r of rooms)
-    for (let ty = WALL_ROWS; ty < rows - 1; ty++)
-      for (let tx = r.x; tx < r.x + r.w; tx++) walkable[ty * cols + tx] = true;
-  for (const dx of dividers)
-    for (let ty = door.y; ty < door.y + door.h; ty++) walkable[ty * cols + dx] = true;
+  for (let ty = top; ty < rows - 1; ty++)
+    for (let tx = w0; tx < cols - 1; tx++) walkable[ty * cols + tx] = true;
 
   const furniture: Furniture[] = [];
-  const wallItems: Furniture[] = [];
+  const wallItems: WallItem[] = [];
   const spots: Spot[] = [];
   const desks: Record<string, Seat> = {};
   const put = (kind: FurnitureKind, fx: number, fy: number, w = 1, h = 1, solid = true, owner?: string) => {
@@ -118,63 +127,65 @@ export function buildOffice(order: (string | null)[]): Office {
       for (let ty = fy; ty < fy + h; ty++)
         for (let tx = fx; tx < fx + w; tx++) walkable[ty * cols + tx] = false;
   };
-  const wall = (kind: FurnitureKind, wx: number, w: number) => wallItems.push({ kind, x: wx, y: 0, w, h: WALL_ROWS });
+  const hang = (kind: WallItem["kind"], wall: WallItem["wall"], at: number, w: number) =>
+    wallItems.push({ kind, wall, at, w });
   const spot = (kind: SpotKind, tx: number, ty: number, dir: Dir) =>
     spots.push({ id: `${kind}:${tx},${ty}`, kind, tile: { x: tx, y: ty }, dir });
 
-  const top = WALL_ROWS;
-  const [work, kitchen, lounge] = rooms;
-
-  put("rug", work.x + 1, top + 1, workW - 2, 11, false);
+  put("rug", w0 + 1, top + 1, workW - 2, 11, false);
   for (let slot = 0; slot < count; slot++) {
     const inBlock = slot % PER_BLOCK;
-    const dx = work.x + 2 + Math.floor(slot / PER_BLOCK) * BLOCK_W + (inBlock % PER_ROW) * 3;
+    const dx = w0 + 2 + Math.floor(slot / PER_BLOCK) * BLOCK_W + (inBlock % PER_ROW) * 3;
     const dy = top + 2 + Math.floor(inBlock / PER_ROW) * 4;
     const owner = order[slot] ?? undefined;
     put("desk", dx, dy, 2, 1, true, owner);
     put("chair", dx, dy - 1, 1, 1, false);
     if (owner) desks[owner] = { tile: { x: dx, y: dy - 1 }, dir: "down" };
   }
-  wall("whiteboard", work.x + 3, 4);
-  wall("poster", work.x + 1, 1);
-  for (let wx = work.x + 8; wx + 2 <= work.x + workW; wx += 5) wall("window", wx, 2);
-  put("plant", work.x, rows - 2);
-  put("plant", work.x + workW - 1, top);
+  hang("window", "side", top + 2, 2);
+  hang("notice", "side", top + 5, 3);
+  hang("window", "side", top + 9, 2);
+  for (let x = w0 + 9; x + 2 <= h0; x += 9) hang("window", "back", x, 2);
+  put("olive", w0, rows - 2);
+  put("amphora", w0 + workW - 1, top);
 
-  const k = kitchen.x;
-  put("fridge", k, top);
-  put("counter", k + 1, top, 3, 1);
-  put("coffee", k + 4, top);
-  spot("coffee", k + 4, top + 1, "up");
-  put("water", k + 6, top);
-  spot("water", k + 6, top + 1, "up");
-  wall("clock", k + 5, 1);
-  wall("painting", k + 7, 2);
-  put("rug", k + 1, top + 4, 7, 6, false);
-  put("table", k + 3, top + 6, 3, 2);
+  put("amphora-shelf", h0, top, 2, 1);
+  put("counter", h0 + 2, top, 4, 1);
+  spot("coffee", h0 + 4, top + 1, "up");
+  put("oven", h0 + 6, top);
+  spot("coffee", h0 + 6, top + 1, "up");
+  put("fountain", h0 + 6, top + 3);
+  spot("water", h0 + 6, top + 4, "up");
+  spot("water", h0 + 5, top + 3, "right");
+  hang("window", "back", h0 + 7, 2);
+  put("scroll-shelf", h0 + 9, top, 2, 1);
+  spot("shelf", h0 + 9, top + 1, "up");
+
+  put("long-table", h0 + 2, top + 7, 6, 2);
   for (let i = 0; i < 3; i++) {
-    put("stool", k + 3 + i, top + 5, 1, 1, false);
-    spot("kitchen-seat", k + 3 + i, top + 5, "down");
-    put("stool", k + 3 + i, top + 8, 1, 1, false);
-    spot("kitchen-seat", k + 3 + i, top + 8, "up");
+    put("stool", h0 + 2 + i * 2, top + 6, 1, 1, false);
+    spot("kitchen-seat", h0 + 2 + i * 2, top + 6, "down");
+    put("stool", h0 + 3 + i * 2, top + 9, 1, 1, false);
+    spot("kitchen-seat", h0 + 3 + i * 2, top + 9, "up");
   }
-  put("plant", k + 8, rows - 2);
+  for (const [cx, cy] of [[0, 5], [0, 10], [10, 5], [10, 10]]) put("column", h0 + cx, top + cy);
+  put("amphora", h0 + 8, rows - 2);
+  put("amphora", h0 + 9, rows - 2);
 
-  const l = lounge.x;
-  put("shelf", l, top, 2, 1);
-  spot("shelf", l, top + 1, "up");
-  put("lamp", l + 2, top);
-  wall("painting", l + 4, 2);
-  wall("window", l + 8, 2);
-  spot("window", l + 8, top, "up");
-  spot("window", l + 9, top, "up");
-  put("rug", l + 2, top + 1, 6, 5, false);
-  put("sofa", l + 3, top + 1, 4, 1);
-  for (let i = 0; i < 4; i++) spot("sofa", l + 3 + i, top + 1, "down");
-  put("coffee-table", l + 3, top + 4, 4, 1);
-  put("pingpong", l + 3, top + 8, 4, 2);
-  put("plant", l + 9, rows - 2);
-  put("plant", l, top + 6);
+  put("olive", l0, top);
+  put("brazier", l0 + 2, top);
+  put("rug-cream", l0 + 1, top + 1, 8, 8, false);
+  put("triclinium", l0 + 3, top + 1, 4, 1);
+  for (let i = 0; i < 4; i++) spot("sofa", l0 + 3 + i, top + 1, "down");
+  hang("window", "back", l0 + 7, 2);
+  spot("window", l0 + 7, top, "up");
+  spot("window", l0 + 8, top, "up");
+  put("low-table", l0 + 3, top + 4, 3, 1);
+  put("chess", l0 + 3, top + 9, 2, 2);
+  spot("shelf", l0 + 2, top + 9, "right");
+  spot("shelf", l0 + 5, top + 10, "left");
+  put("lyre", l0 + 7, top + 10);
+  put("olive", l0 + 9, rows - 2);
 
-  return { cols, rows, rooms, dividers, door, walkable, furniture, wallItems, desks, spots };
+  return { cols, rows, zones, walkable, furniture, wallItems, desks, spots };
 }
