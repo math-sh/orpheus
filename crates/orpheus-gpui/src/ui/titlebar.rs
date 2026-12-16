@@ -1,9 +1,15 @@
 //! Client-side window decorations and desktop-adaptive titlebar controls.
 
+#[cfg(target_os = "linux")]
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
 use gpui::{
     AnyElement, App, BoxShadow, Corners, CursorStyle, Decorations, ElementId, IntoElement,
     MouseButton, Pixels, ResizeEdge, SharedString, Tiling, Window, WindowButton,
-    WindowButtonLayout, WindowControlArea, WindowControls, div, point, prelude::*, px, rgba, svg,
+    WindowButtonLayout, WindowControlArea, WindowControls, div, img, point, prelude::*, px, rgba,
+    svg,
 };
 
 use crate::state::View;
@@ -13,10 +19,199 @@ pub const SHADOW_SIZE: Pixels = px(12.0);
 pub const BORDER_RADIUS: Pixels = px(12.0);
 pub const TITLEBAR_HEIGHT: Pixels = px(36.0);
 
-const CLOSE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>"#;
-const MINIMIZE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round"><path d="M4 8.5h8"/></svg>"#;
-const MAXIMIZE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>"#;
-const RESTORE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.4" stroke-linejoin="round"><rect x="3.5" y="5.5" width="7" height="7" rx="1"/><path d="M5.5 5.5V4.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>"#;
+const CLOSE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>"#;
+const MINIMIZE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round"><path d="M3 8.5h10"/></svg>"#;
+const MAXIMIZE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>"#;
+const RESTORE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.4" stroke-linejoin="round"><rect x="2.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M5.5 5.5V3.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1"/></svg>"#;
+
+#[derive(Clone)]
+struct ButtonImages {
+    normal: PathBuf,
+    hover: PathBuf,
+    active: PathBuf,
+    backdrop: PathBuf,
+    backdrop_hover: PathBuf,
+}
+
+struct ThemeButtons {
+    close: ButtonImages,
+    minimize: ButtonImages,
+    maximize: ButtonImages,
+    restore: ButtonImages,
+}
+
+fn theme_buttons() -> Option<&'static ThemeButtons> {
+    static BUTTONS: OnceLock<Option<ThemeButtons>> = OnceLock::new();
+    BUTTONS.get_or_init(detect_theme_buttons).as_ref()
+}
+
+fn detect_theme_buttons() -> Option<ThemeButtons> {
+    #[cfg(target_os = "linux")]
+    {
+        detect_linux_theme_buttons()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn detect_linux_theme_buttons() -> Option<ThemeButtons> {
+    let name = gtk_theme_name()?;
+    let suffix = if prefers_dark_theme(&name) {
+        "-dark"
+    } else {
+        ""
+    };
+    let dir = find_theme_assets_dir(&name, suffix)?;
+    let close = button_images(&dir, "close", suffix)?;
+    let minimize = button_images(&dir, "minimize", suffix)?;
+    let maximize = button_images(&dir, "maximize", suffix)?;
+    let restore = button_images(&dir, "restore", suffix).unwrap_or_else(|| maximize.clone());
+    Some(ThemeButtons {
+        close,
+        minimize,
+        maximize,
+        restore,
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn gtk_theme_name() -> Option<String> {
+    if let Ok(raw) = std::env::var("GTK_THEME") {
+        let name = raw.split(':').next().unwrap_or("").trim();
+        if !name.is_empty() {
+            return Some(name.to_string());
+        }
+    }
+    if let Ok(output) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "gtk-theme"])
+        .output()
+        && output.status.success()
+    {
+        let name = String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .trim_matches(|c| c == '\'' || c == '"')
+            .to_string();
+        if !name.is_empty() {
+            return Some(name);
+        }
+    }
+    let home = std::env::var_os("HOME")?;
+    for rel in [
+        ".config/gtk-4.0/settings.ini",
+        ".config/gtk-3.0/settings.ini",
+    ] {
+        if let Some(name) = read_ini_value(&PathBuf::from(&home).join(rel), "gtk-theme-name") {
+            return Some(name);
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn prefers_dark_theme(theme_name: &str) -> bool {
+    if theme_name.to_ascii_lowercase().contains("dark") {
+        return true;
+    }
+    if let Ok(output) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "color-scheme"])
+        .output()
+        && output.status.success()
+        && String::from_utf8_lossy(&output.stdout)
+            .to_ascii_lowercase()
+            .contains("prefer-dark")
+    {
+        return true;
+    }
+    let Some(home) = std::env::var_os("HOME") else {
+        return false;
+    };
+    [
+        ".config/gtk-4.0/settings.ini",
+        ".config/gtk-3.0/settings.ini",
+    ]
+    .into_iter()
+    .any(|rel| {
+        read_ini_value(
+            &PathBuf::from(&home).join(rel),
+            "gtk-application-prefer-dark-theme",
+        )
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn read_ini_value(path: &Path, key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines().find_map(|line| {
+        let (k, v) = line.split_once('=')?;
+        (k.trim() == key).then(|| v.trim().trim_matches('"').to_string())
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn find_theme_assets_dir(theme_name: &str, suffix: &str) -> Option<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        roots.push(PathBuf::from(data_home).join("themes"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        roots.push(PathBuf::from(&home).join(".local/share/themes"));
+        roots.push(PathBuf::from(home).join(".themes"));
+    }
+    if let Some(data_dirs) = std::env::var_os("XDG_DATA_DIRS") {
+        roots.extend(std::env::split_paths(&data_dirs).map(|dir| dir.join("themes")));
+    } else {
+        roots.push(PathBuf::from("/usr/local/share/themes"));
+        roots.push(PathBuf::from("/usr/share/themes"));
+    }
+    for root in roots {
+        let theme = root.join(theme_name);
+        for sub in ["gtk-3.0/windows-assets", "gtk-4.0/windows-assets"] {
+            let dir = theme.join(sub);
+            if find_asset_path(&dir, "titlebutton-close", suffix).is_some() {
+                return Some(dir);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn find_asset_path(dir: &Path, stem: &str, suffix: &str) -> Option<PathBuf> {
+    let suffixes: &[&str] = if suffix.is_empty() {
+        &[""]
+    } else {
+        &[suffix, ""]
+    };
+    suffixes.iter().find_map(|suf| {
+        let path = dir.join(format!("{stem}{suf}.png"));
+        path.is_file().then_some(path)
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn button_images(dir: &Path, kind: &str, suffix: &str) -> Option<ButtonImages> {
+    let stem = format!("titlebutton-{kind}");
+    let normal = find_asset_path(dir, &stem, suffix)?;
+    let hover =
+        find_asset_path(dir, &format!("{stem}-hover"), suffix).unwrap_or_else(|| normal.clone());
+    let active =
+        find_asset_path(dir, &format!("{stem}-active"), suffix).unwrap_or_else(|| hover.clone());
+    let backdrop =
+        find_asset_path(dir, &format!("{stem}-backdrop"), suffix).unwrap_or_else(|| normal.clone());
+    let backdrop_hover = find_asset_path(dir, &format!("{stem}-backdrop-hover"), suffix)
+        .unwrap_or_else(|| hover.clone());
+    Some(ButtonImages {
+        normal,
+        hover,
+        active,
+        backdrop,
+        backdrop_hover,
+    })
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
@@ -88,6 +283,78 @@ pub fn title_for_view(view: &View, agent_title: Option<&str>) -> String {
     }
 }
 
+fn button_metrics() -> (f32, f32, f32) {
+    if theme_buttons().is_some() {
+        (8.0, 24.0, 0.0)
+    } else {
+        (8.0, 26.0, 4.0)
+    }
+}
+
+fn group_width(count: usize) -> f32 {
+    if count == 0 {
+        return 0.0;
+    }
+    let (padding, cell, gap) = button_metrics();
+    padding * 2.0 + count as f32 * cell + count.saturating_sub(1) as f32 * gap
+}
+
+fn theme_button_images(button: WindowButton, maximized: bool) -> Option<&'static ButtonImages> {
+    let buttons = theme_buttons()?;
+    Some(match button {
+        WindowButton::Close => &buttons.close,
+        WindowButton::Minimize => &buttons.minimize,
+        WindowButton::Maximize if maximized => &buttons.restore,
+        WindowButton::Maximize => &buttons.maximize,
+    })
+}
+
+fn themed_icon(group: SharedString, images: &ButtonImages, active: bool) -> AnyElement {
+    let normal = if active {
+        &images.normal
+    } else {
+        &images.backdrop
+    };
+    let hover = if active {
+        &images.hover
+    } else {
+        &images.backdrop_hover
+    };
+    let pressed = if active {
+        &images.active
+    } else {
+        &images.backdrop
+    };
+    div()
+        .relative()
+        .w(px(16.0))
+        .h(px(16.0))
+        .child(
+            img(normal.clone())
+                .absolute()
+                .w(px(16.0))
+                .h(px(16.0))
+                .group_hover(group.clone(), |style| style.opacity(0.0)),
+        )
+        .child(
+            img(hover.clone())
+                .absolute()
+                .w(px(16.0))
+                .h(px(16.0))
+                .opacity(0.0)
+                .group_hover(group.clone(), |style| style.opacity(1.0)),
+        )
+        .child(
+            img(pressed.clone())
+                .absolute()
+                .w(px(16.0))
+                .h(px(16.0))
+                .opacity(0.0)
+                .group_active(group, |style| style.opacity(1.0)),
+        )
+        .into_any_element()
+}
+
 fn control_button(
     id: impl Into<ElementId>,
     group: SharedString,
@@ -95,11 +362,7 @@ fn control_button(
     maximized: bool,
     active: bool,
 ) -> AnyElement {
-    let icon_color = if active {
-        theme::muted()
-    } else {
-        theme::faint()
-    };
+    let (_, cell, _) = button_metrics();
     let (area, bytes, is_close) = match button {
         WindowButton::Close => (WindowControlArea::Close, CLOSE_SVG, true),
         WindowButton::Minimize => (WindowControlArea::Min, MINIMIZE_SVG, false),
@@ -109,38 +372,57 @@ fn control_button(
             false,
         ),
     };
-    let hover_icon_color = if is_close {
-        theme::del()
-    } else {
-        theme::text()
-    };
-    let icon = svg()
-        .data(bytes)
-        .size(px(12.0))
-        .text_color(icon_color)
-        .group_hover(group.clone(), move |style| {
-            style.text_color(hover_icon_color)
-        });
 
-    div()
+    let themed = theme_button_images(button, maximized);
+    let icon = if let Some(images) = themed {
+        themed_icon(group.clone(), images, active)
+    } else {
+        let icon_color = if active {
+            theme::muted()
+        } else {
+            theme::faint()
+        };
+        let hover_icon_color = if is_close {
+            theme::del()
+        } else {
+            theme::text()
+        };
+        svg()
+            .data(bytes)
+            .size(px(16.0))
+            .text_color(icon_color)
+            .group_hover(group.clone(), move |style| {
+                style.text_color(hover_icon_color)
+            })
+            .into_any_element()
+    };
+
+    let container = div()
         .id(id)
         .group(group)
-        .w(px(26.0))
-        .h(px(26.0))
+        .w(px(cell))
+        .h(px(cell))
         .rounded(px(6.0))
         .flex()
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .window_control_area(area)
-        .when(is_close, |d| {
-            d.hover(|s| s.bg(theme::del_soft()))
-                .active(|s| s.bg(theme::del()))
-        })
-        .when(!is_close, |d| {
-            d.hover(|s| s.bg(theme::s3()))
-                .active(|s| s.bg(theme::line()))
-        })
+        .window_control_area(area);
+    let container = if themed.is_some() {
+        container
+    } else {
+        container
+            .when(is_close, |d| {
+                d.hover(|s| s.bg(theme::del_soft()))
+                    .active(|s| s.bg(theme::del()))
+            })
+            .when(!is_close, |d| {
+                d.hover(|s| s.bg(theme::s3()))
+                    .active(|s| s.bg(theme::line()))
+            })
+    };
+
+    container
         .on_mouse_down(MouseButton::Left, |_, _, cx| {
             cx.stop_propagation();
         })
@@ -163,12 +445,13 @@ fn render_button_group(
         Side::Left => "csd-left",
         Side::Right => "csd-right",
     };
+    let (padding, _, gap) = button_metrics();
     div()
-        .px(px(8.0))
+        .px(px(padding))
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(4.0))
+        .gap(px(gap))
         .flex_none()
         .children(buttons.iter().map(|&button| {
             let id = format!("{prefix}-{}", button.id());
@@ -202,18 +485,16 @@ fn render_titlebar(
     let right_buttons = filter_buttons(&layout.right, controls);
 
     let left_width = if !left_buttons.is_empty() {
-        16.0 + (left_buttons.len() as f32) * 26.0
-            + ((left_buttons.len().saturating_sub(1)) as f32) * 4.0
+        group_width(left_buttons.len())
     } else if !is_client && cfg!(target_os = "macos") {
         72.0
     } else {
         0.0
     };
-    let right_width = if !right_buttons.is_empty() {
-        16.0 + (right_buttons.len() as f32) * 26.0
-            + ((right_buttons.len().saturating_sub(1)) as f32) * 4.0
-    } else {
+    let right_width = if right_buttons.is_empty() {
         0.0
+    } else {
+        group_width(right_buttons.len())
     };
 
     let title_color = if active {
@@ -528,6 +809,28 @@ pub fn wrap_window(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn finds_theme_button_image_set_with_state_fallbacks() {
+        let dir =
+            std::env::temp_dir().join(format!("orpheus-titlebar-assets-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in [
+            "titlebutton-close-dark.png",
+            "titlebutton-close-hover-dark.png",
+        ] {
+            std::fs::write(dir.join(file), b"png").unwrap();
+        }
+        let images = button_images(&dir, "close", "-dark").unwrap();
+        assert_eq!(images.normal, dir.join("titlebutton-close-dark.png"));
+        assert_eq!(images.hover, dir.join("titlebutton-close-hover-dark.png"));
+        assert_eq!(images.active, images.hover);
+        assert_eq!(images.backdrop, images.normal);
+        assert_eq!(images.backdrop_hover, images.hover);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn title_for_view_uses_agent_title_or_falls_back() {
