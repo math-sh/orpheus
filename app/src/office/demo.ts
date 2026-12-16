@@ -3,7 +3,7 @@ import type { Agent, Bot } from "../lib/ipc";
 import type { Activity, Tool } from "../store/office";
 import { NAP_MS } from "./sim";
 
-const BOTS = [["ada", "cat"], ["bob", "fox"], ["cy", "frog"], ["dee", "ghost"], ["eve", "moon"], ["fay", "cactus"], ["gil", "antenna"]];
+const BOTS = [["ada", "athena"], ["bob", "apollo"], ["cy", "hermes"], ["dee", "hades"], ["eve", "artemis"], ["fay", "aphrodite"], ["gil", "zeus"]];
 
 /** One column per bot; every step each bot moves on to the next activity. */
 const CYCLE: Activity[] = [
