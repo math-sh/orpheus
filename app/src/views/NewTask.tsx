@@ -10,7 +10,7 @@ import { CloseButton, Dialog } from "../components/ui";
 import { type AgentKind, api, type Bot, type Branches, type Issue, type IssueRef, type ProjectSetup, type Runner } from "../lib/ipc";
 import { useFileDrop } from "../lib/useFileDrop";
 import { useApp } from "../store/app";
-import { baseName, KINDS, slugify } from "../store/board";
+import { baseName, KINDS } from "../store/board";
 import { effortsFor, type Family } from "../store/models";
 import { baseRows, proposedBranch } from "../store/task";
 
@@ -336,7 +336,7 @@ export function NewTask() {
             <>
               <span className="meta">a worktree each{baseChip && ", from"}</span>
               {baseChip}
-              <span className="meta ell">on race/{slugify(title)}-n</span>
+              <span className="meta ell">on race/…-n</span>
             </>
           ) : (
             <>
@@ -349,8 +349,8 @@ export function NewTask() {
                       aria-label="New branch name"
                       className="mono"
                       spellCheck={false}
-                      placeholder={proposed}
-                      size={Math.min(44, Math.max(4, (typed ?? proposed).length))}
+                      placeholder={proposed || "named from the task"}
+                      size={Math.min(44, Math.max(4, (typed ?? (proposed || "named from the task")).length))}
                       value={typed ?? proposed}
                       onChange={(e) => setTyped(e.target.value.replace(/\s/g, "-"))}
                       onBlur={() => !typed?.trim() && setTyped(null)}

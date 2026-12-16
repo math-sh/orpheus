@@ -26,7 +26,7 @@ use crate::spend::{self, Spend, Sum};
 use crate::status::{self, HookEvent};
 use crate::store::Store;
 use crate::usage::{self, Limits, Usage};
-use crate::{git_diff, now_ms, worktree};
+use crate::{git_diff, naming, now_ms, worktree};
 
 /// Guards against bots that keep replying to each other forever.
 mod auto_fix;
@@ -610,7 +610,13 @@ impl Hub {
             let wanted = match (&req.branch, &req.issue) {
                 (Some(b), _) if !b.is_empty() => b.clone(),
                 (_, Some(issue)) => issue_branch(issue.number, &title),
-                _ => worktree::slug(&title),
+                _ => naming::branch(
+                    &self.config.programs,
+                    kind,
+                    &req.prompt,
+                    &title,
+                    Path::new(&project),
+                ),
             };
             let (dir, name) = worktree::create(Path::new(&project), &worktrees, &wanted, &start)?;
             if let Err(e) = project_config::prepare(Path::new(&project), &dir, &config) {
@@ -730,7 +736,21 @@ impl Hub {
         if worktree::head(Path::new(&project)).is_none() {
             bail!("a race needs a git repository with a commit");
         }
-        let slug = worktree::slug(&status::first_line(&req.prompt, 80));
+        // One name for the whole race, asked of the first runner's CLI.
+        let first = &req.runners[0];
+        let kind = match &first.bot {
+            Some(name) => bots::load(&self.config.bots_dir, name)?.agent,
+            None => first.kind.unwrap_or(self.settings().default_agent),
+        };
+        let name = naming::branch(
+            &self.config.programs,
+            kind,
+            &req.prompt,
+            &status::first_line(&req.prompt, 80),
+            Path::new(&project),
+        );
+        // `race/` already says what kind of branch it is.
+        let slug = name.rsplit('/').next().unwrap_or(&name).to_string();
         let race = uuid::Uuid::new_v4().to_string();
         let mut started = Vec::new();
         for (i, runner) in req.runners.into_iter().enumerate() {

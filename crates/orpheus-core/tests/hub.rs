@@ -126,7 +126,7 @@ fn worktree_and_diff() {
     // A user setting that renames the prefixes the interface relies on.
     worktree::git(&f.repo, &["config", "diff.mnemonicPrefix", "true"]).unwrap();
     let a = new_dev(&f, true);
-    assert_eq!(a.branch.as_deref(), Some("fix-the-login"));
+    assert_eq!(a.branch.as_deref(), Some("fix-login"));
     let tree = Path::new(a.worktree.as_deref().unwrap());
     assert!(tree.starts_with(canonical(f.dir.path()).unwrap().join("worktrees")));
 
@@ -144,7 +144,7 @@ fn worktree_and_diff() {
 
     // A second agent with the same title gets another branch.
     let b = new_dev(&f, true);
-    assert_eq!(b.branch.as_deref(), Some("fix-the-login-2"));
+    assert_eq!(b.branch.as_deref(), Some("fix-login-2"));
     f.hub.shutdown();
 }
 
@@ -833,10 +833,7 @@ fn a_race_keeps_only_the_picked_runner() {
     let runners = race(3, false).unwrap();
     assert!(runners.iter().all(|a| a.race == runners[0].race));
     let branches: Vec<_> = runners.iter().map(|a| a.branch.clone().unwrap()).collect();
-    assert_eq!(
-        branches,
-        [1, 2, 3].map(|n| format!("race/fix-the-login-{n}"))
-    );
+    assert_eq!(branches, [1, 2, 3].map(|n| format!("race/fix-login-{n}")));
 
     // A loser with work of its own is discarded all the same.
     let lost = PathBuf::from(runners[0].worktree.as_deref().unwrap());

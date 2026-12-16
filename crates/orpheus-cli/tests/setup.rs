@@ -43,7 +43,11 @@ fn a_failed_setup_can_be_retried_or_skipped_from_the_terminal() {
     let fake = root.join("fake-claude");
     script(
         &fake,
-        &format!("#!/bin/sh\ntouch {}\nexec cat\n", sh_path(&started)),
+        // `-p` is the call that names the branch, not the agent starting.
+        &format!(
+            "#!/bin/sh\n[ \"$1\" = -p ] && exit 0\ntouch {}\nexec cat\n",
+            sh_path(&started)
+        ),
     );
 
     let hub = Hub::start(Config {
