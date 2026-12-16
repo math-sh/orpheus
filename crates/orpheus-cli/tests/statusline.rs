@@ -1,15 +1,16 @@
 //! Claude's status line, run through the real CLI from inside an agent.
 
-use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, Instant};
 
 use orpheus_core::launch::Programs;
+use orpheus_core::platform::canonical;
+use orpheus_core::test_support::{script, sh_path, shell, true_program};
 use orpheus_core::{AgentKind, Config, CreateAgent, Hub};
 
 #[test]
 fn reports_the_plan_limits_and_still_draws_the_users_line() {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let root = canonical(dir.path()).unwrap();
     let project = root.join("project");
     std::fs::create_dir_all(project.join(".claude")).unwrap();
     std::fs::write(
@@ -21,19 +22,17 @@ fn reports_the_plan_limits_and_still_draws_the_users_line() {
     // Stands in for Claude Code running the status line.
     let input = format!(
         r#"{{"workspace":{{"project_dir":"{}"}},"rate_limits":{{"five_hour":{{"used_percentage":82,"resets_at":2000}}}}}}"#,
-        project.display()
+        sh_path(&project)
     );
     let drawn = root.join("drawn");
     let fake = root.join("fake-claude");
-    std::fs::write(
+    script(
         &fake,
-        format!(
+        &format!(
             "#!/bin/sh\nprintf %s '{input}' | orpheus statusline > {}\nexec cat\n",
-            drawn.display()
+            sh_path(&drawn)
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     let data_dir = root.join("data");
     let hub = Hub::start(Config {
@@ -43,9 +42,9 @@ fn reports_the_plan_limits_and_still_draws_the_users_line() {
         cli_command: vec![env!("CARGO_BIN_EXE_orpheus").into()],
         programs: Programs {
             claude: fake.to_string_lossy().into_owned(),
-            codex: "true".into(),
-            shell: "sh".into(),
-            gh: "true".into(),
+            codex: true_program(),
+            shell: shell(),
+            gh: true_program(),
         },
     })
     .unwrap();

@@ -56,6 +56,7 @@ A atualização não para os agentes. Se ainda houver agentes rodando na versão
 
 - A tela do agente é o terminal: você escreve no prompt do próprio agente (uma tarefa do Claude também pode ser vista como chat, abaixo). Uma barra lateral à direita tem as abas Info, Diff e PR. Arraste a borda para redimensioná-la (o diff guarda uma largura própria), “Expand” dá ao diff a tela inteira, e numa janela com menos de uns 1100 px a barra abre por cima do terminal. Uma tarefa de terminal comum só tem Info.
 - Uma tarefa do Claude tem um alternador "Chat | Terminal", lembrado para todas; o padrão é o terminal. O chat é a mesma sessão: é lido da transcrição do Claude e o que você envia é digitado no terminal, então as respostas chegam inteiras, não palavra por palavra. Cada ferramenta ocupa uma linha (clique para ver a saída), as edições levam à aba Diff, os subagentes abrem à parte, e permissões e perguntas são respondidas ali. Login, confiança na pasta, aprovação de plano, perguntas múltiplas e menus continuam no terminal; o chat avisa quando está esperando lá. Uma mensagem enviada enquanto o Claude trabalha fica na fila do próprio Claude, e Stop (`Esc`) interrompe o turno. Uma tarefa encerrada mantém a conversa inteira, mesmo depois de o daemon reiniciar, e enviar uma mensagem a retoma; abrir a tarefa nunca retoma.
+- Para editar na mão, a tarefa tem **Open in editor** (a seta escolhe outro editor; em Settings, Editor você define o comando, como `zed` ou `code -n`) e uma visão **Editor** ao lado de Chat e Terminal. A visão Editor é o VS Code (code-server) rodando no seu computador, na pasta da tarefa; na primeira vez ele é baixado na página Editor das Settings (uns 220 MB, conferido contra um checksum fixo). Ele escuta só em `127.0.0.1`, mantém até 3 tarefas abertas ao mesmo tempo e compartilha configurações e extensões entre elas. O agente e você editam os mesmos arquivos no disco, então o Diff e o pull request veem os dois; enquanto o agente trabalha, a visão Editor avisa e oferece Pause.
 - A aba Info mostra a pasta, o branch e o gasto da tarefa, o coordenador, os workers e as mensagens entre bots, além dos arquivos de memória, do contexto em uso, das regras, skills, servidores MCP e hooks que moldam o agente. Ela só os lê, e nunca mostra argumentos, variáveis de ambiente ou cabeçalhos de MCP. Skills, servidores e hooks que vêm de plugins não são listados.
 
 ### Revisão, pull requests e merge
@@ -114,7 +115,7 @@ Eles podem ser mudados em Settings.
 
 ### Onde as coisas ficam
 
-- As worktrees ficam em `~/.orpheus/worktrees/` (configurável em Settings), os bots em `~/.orpheus/bots/`, e o banco de dados e as configurações em `~/.local/share/orpheus/`.
+- As worktrees ficam em `~/.orpheus/worktrees/` (configurável em Settings), os bots em `~/.orpheus/bots/`, e o banco de dados e as configurações em `~/.local/share/orpheus/`. No Windows, `~` é a sua pasta de usuário e o banco de dados e as configurações ficam em `%LOCALAPPDATA%\orpheus\`.
 - `ORPHEUS_HOME=<pasta>` mantém tudo dentro de uma pasta só.
 
 ### Preparação do projeto: `.orpheus.toml`
@@ -144,7 +145,9 @@ O Codex só roda os hooks em que você confiou. Confie nos hooks do Orpheus quan
 
 ## Limitações
 
-- Só Linux (x86-64) e macOS: não há versão para Windows.
+- Linux (x86-64) e macOS têm instaladores. No Windows ele roda a partir de uma compilação do código, ainda sem instalador nem atualização automática.
+- No Windows o [Git for Windows](https://gitforwindows.org/) é obrigatório: os comandos do projeto rodam no Git Bash dele (use `ORPHEUS_SHELL` para apontar outro `bash.exe`). Ative `git config --global core.longpaths true` se os caminhos das worktrees ficarem longos. Uma pasta compartilhada (`shared` no `.orpheus.toml`) vira um symlink, ou uma junction quando o Windows não permite symlinks, e um arquivo compartilhado vira um symlink ou, se não der, uma cópia.
+- Arquivar uma tarefa com worktree para o agente antes no Windows, porque o Windows não apaga uma pasta em que um processo está trabalhando.
 - O app de macOS não é assinado pela Apple, então precisa ser liberado à mão na primeira vez.
 - Os agentes não sobrevivem a um reinício do computador (as conversas podem ser retomadas).
 - Claude Code e Codex são os únicos agentes suportados.

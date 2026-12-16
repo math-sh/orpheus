@@ -2164,6 +2164,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "junction"
+version = "1.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cfc352a66ba903c23239ef51e809508b6fc2b0f90e3476ac7a9ff47e863ae95"
+dependencies = [
+ "scopeguard",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "keyboard-types"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2775,7 +2785,9 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tempfile",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2797,6 +2809,8 @@ dependencies = [
  "anyhow",
  "chrono",
  "croner",
+ "dunce",
+ "junction",
  "libc",
  "portable-pty",
  "rusqlite",
@@ -2805,7 +2819,9 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
+ "uds_windows",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -4,7 +4,7 @@ import { type Comment, type Data, longestWaiting, reduce, sameLine } from "./boa
 import { type ChatBox, EMPTY_BOX } from "./chat";
 import type { Family } from "./models";
 
-export type View = { name: "board" } | { name: "agent"; id: string; tab?: "diff" } | { name: "bots"; bot?: string } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
+export type View = { name: "board" } | { name: "agent"; id: string; tab?: "diff" } | { name: "bots"; bot?: string } | { name: "office" } | { name: "archive" } | { name: "spend" } | { name: "automations" } | { name: "race"; id: string } | { name: "settings" };
 export type Modal = "new" | "palette" | null;
 
 export interface Toast {
@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS: Settings = {
   notifications: { needs_you: true, done: false },
   shortcuts: {},
   worktrees_dir: null,
+  editor: { open_command: null, server_path: null },
   prices: {},
   auto_fix: { enabled: false, minutes: 3 },
   workers: { waiting_minutes: 10, quiet_minutes: 30 },

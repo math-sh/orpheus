@@ -10,6 +10,7 @@ import { AutomationsView } from "./views/Automations";
 import { Board } from "./views/Board";
 import { Bots } from "./views/Bots";
 import { NewTask } from "./views/NewTask";
+import { Office } from "./views/Office";
 import { Palette } from "./views/Palette";
 import { RaceView } from "./views/Race";
 import { SettingsView } from "./views/Settings";
@@ -35,6 +36,15 @@ export default function App() {
         useApp.getState().toast({
           text: "Orpheus was updated, but agents are still running on the previous version.",
           detail: "Use “Quit and stop agents” in the tray when they finish, then open Orpheus again.",
+          error: true,
+        });
+      }
+    });
+    void api.gitBashMissing().then((missing) => {
+      if (missing) {
+        useApp.getState().toast({
+          text: "Git for Windows was not found.",
+          detail: "Project commands and shell agents need its Git Bash. Install it from https://gitforwindows.org/ and open Orpheus again.",
           error: true,
         });
       }
@@ -79,6 +89,7 @@ export default function App() {
           {view.name === "agent" && <AgentView key={view.id} id={view.id} initialTab={view.tab} />}
           {view.name === "race" && <RaceView key={view.id} race={view.id} />}
           {view.name === "bots" && <Bots initial={view.bot} />}
+          {view.name === "office" && <Office />}
           {view.name === "archive" && <ArchiveView />}
           {view.name === "spend" && <SpendView />}
           {view.name === "automations" && <AutomationsView />}

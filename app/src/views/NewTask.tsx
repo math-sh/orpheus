@@ -417,7 +417,11 @@ function Item({ on, onClick, disabled, children }: { on?: boolean; onClick?: () 
 }
 
 /** The parent folder of a project, with the home folder shortened. */
-const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/")).replace(/^\/home\/[^/]+/, "~");
+const parentOf = (path: string) =>
+  path
+    .slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))
+    .replace(/^\/(?:home|Users)\/[^/]+/, "~")
+    .replace(/^[A-Za-z]:[\\/]Users[\\/][^\\/]+/, "~");
 
 function ProjectChip({ projects, value, onPick }: { projects: string[]; value: string; onPick: (project: string) => void }) {
   const mark = (p: string) => <span className="pmark">{baseName(p)[0]?.toUpperCase()}</span>;

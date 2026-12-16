@@ -1,5 +1,5 @@
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
-import { Archive, Bot, ChevronDown, ChevronRight, CircleDollarSign, Clock, Columns3, Plus, Search, Settings } from "lucide-react";
+import { Archive, Bot, Building2, ChevronDown, ChevronRight, CircleDollarSign, Clock, Columns3, Plus, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { api } from "../lib/ipc";
@@ -36,6 +36,7 @@ export function Sidebar() {
   const count = (column: string) => agents.filter((a) => columnOf(a.state) === column).length;
   const turns = count("turn");
   const working = count("working");
+  const botsWorking = new Set(agents.filter((a) => a.bot && columnOf(a.state) === "working").map((a) => a.bot)).size;
 
   return (
     <nav aria-label="Navigation" className="side">
@@ -62,6 +63,9 @@ export function Sidebar() {
         </button>
         <button className={`nav ${view.name === "bots" ? "on" : ""}`} onClick={() => open({ name: "bots" })}>
           <Bot size={16} />Bots<span className="n">{bots}</span>
+        </button>
+        <button className={`nav ${view.name === "office" ? "on" : ""}`} onClick={() => open({ name: "office" })}>
+          <Building2 size={16} />Office<span className="n">{botsWorking || ""}</span>
         </button>
         <button className={`nav ${view.name === "archive" ? "on" : ""}`} onClick={() => open({ name: "archive" })}>
           <Archive size={16} />Archived

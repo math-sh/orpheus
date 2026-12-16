@@ -35,6 +35,12 @@ Para uma build de desenvolvimento não mexer nas suas tarefas e bots, dê a ela 
 ORPHEUS_HOME=~/.orpheus-dev npm run tauri dev
 ```
 
+No PowerShell:
+
+```powershell
+$env:ORPHEUS_HOME = "$HOME\.orpheus-dev"; npm run tauri dev
+```
+
 Só uma janela do Orpheus roda por vez, então feche a outra antes.
 
 ## Testes

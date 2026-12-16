@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{self, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -284,13 +284,14 @@ fn statusline() -> Result<i32> {
         .filter(|_| std::env::var_os(IN_STATUS_LINE).is_none());
     let child = theirs
         .map(|line| {
-            let mut child = process::Command::new("sh")
-                .arg("-c")
-                .arg(line["command"].as_str().unwrap_or_default())
-                .env(IN_STATUS_LINE, "1")
-                .stdin(Stdio::piped())
-                .spawn()
-                .context("running your status line")?;
+            let mut child =
+                orpheus_core::platform::command(orpheus_core::platform::shell_program())
+                    .arg("-c")
+                    .arg(line["command"].as_str().unwrap_or_default())
+                    .env(IN_STATUS_LINE, "1")
+                    .stdin(Stdio::piped())
+                    .spawn()
+                    .context("running your status line")?;
             // It may well not read its input.
             if let Some(mut stdin) = child.stdin.take() {
                 let _ = stdin.write_all(&input);
