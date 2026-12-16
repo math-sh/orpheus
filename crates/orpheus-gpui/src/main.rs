@@ -13,8 +13,8 @@ mod views;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, AsyncApp, Bounds, Context, Entity, KeyDownEvent, Window, WindowBounds, WindowOptions, div,
-    prelude::*, px, size,
+    App, AsyncApp, Bounds, Context, Entity, KeyDownEvent, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowOptions, div, point, prelude::*, px, size,
 };
 use gpui_platform::application;
 use orpheus_core::daemon;
@@ -40,6 +40,7 @@ use views::welcome::render_welcome;
 struct RootWindow {
     model: Entity<AppModel>,
     bench: Option<BenchState>,
+    last_title: String,
     agent_view: Option<(String, Entity<AgentView>)>,
     race_view: Option<(String, Entity<RaceView>)>,
     bots_view: Option<Entity<BotsView>>,
@@ -61,11 +62,38 @@ struct BenchState {
 }
 
 impl RootWindow {
-    fn new(model: Entity<AppModel>, bench: Option<BenchState>, cx: &mut Context<Self>) -> Self {
+    fn new(
+        model: Entity<AppModel>,
+        bench: Option<BenchState>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        cx.observe_window_appearance(window, |_, window, cx| {
+            window.refresh();
+            cx.notify();
+        })
+        .detach();
+        cx.observe_window_activation(window, |_, window, cx| {
+            window.refresh();
+            cx.notify();
+        })
+        .detach();
+        cx.observe_window_bounds(window, |_, window, cx| {
+            window.refresh();
+            cx.notify();
+        })
+        .detach();
+        cx.observe_button_layout_changed(window, |_, window, cx| {
+            window.refresh();
+            cx.notify();
+        })
+        .detach();
+        window.set_window_title("Orpheus");
         Self {
             model,
             bench,
+            last_title: "Orpheus".into(),
             agent_view: None,
             race_view: None,
             bots_view: None,
@@ -265,10 +293,21 @@ impl Render for RootWindow {
         }
         self.ensure_view_entities(window, cx);
 
-        let st = self.model.read(cx);
-        let fresh = st.loaded && st.projects.is_empty() && st.agents.is_empty();
-        let view = st.view.clone();
-        let toasts = st.toasts.clone();
+        let (fresh, view, toasts, win_title) = {
+            let st = self.model.read(cx);
+            let fresh = st.loaded && st.projects.is_empty() && st.agents.is_empty();
+            let view = st.view.clone();
+            let agent_name = match &view {
+                View::Agent { id, .. } => st.agents.get(id).map(|a| a.title.as_str()),
+                _ => None,
+            };
+            let win_title = ui::titlebar::title_for_view(&view, agent_name);
+            (fresh, view, st.toasts.clone(), win_title)
+        };
+        if self.last_title != win_title {
+            window.set_window_title(&win_title);
+            self.last_title = win_title.clone();
+        }
         let mono = theme::font_mono(cx);
 
         let content = if fresh && view == View::Board {
@@ -329,14 +368,9 @@ impl Render for RootWindow {
                 .into_any_element()
         };
 
-        div()
+        let body = div()
             .size_full()
-            .bg(theme::bg())
-            .text_color(theme::text())
-            .font_family(theme::font_sans(cx))
-            .text_size(px(14.0))
             .relative()
-            .on_key_down(cx.listener(Self::on_key_down))
             .child(content)
             .when_some(self.modal_new.as_ref(), |d, modal| d.child(modal.clone()))
             .when_some(self.modal_palette.as_ref(), |d, modal| {
@@ -407,6 +441,14 @@ impl Render for RootWindow {
                         })),
                 )
             })
+            .into_any_element();
+
+        div()
+            .size_full()
+            .font_family(theme::font_sans(cx))
+            .text_size(px(14.0))
+            .on_key_down(cx.listener(Self::on_key_down))
+            .child(ui::titlebar::wrap_window(window, cx, win_title, body))
     }
 }
 
@@ -463,10 +505,18 @@ fn main() {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Orpheus".into()),
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(12.0), px(12.0))),
+                }),
+                app_id: Some("orpheus".into()),
+                window_min_size: Some(size(px(860.0), px(560.0))),
+                window_decorations: Some(WindowDecorations::Client),
                 ..Default::default()
             },
-            move |_, cx| {
-                cx.new(|cx| RootWindow::new(model.clone(), bench, cx))
+            move |window, cx| {
+                cx.new(|cx| RootWindow::new(model.clone(), bench, window, cx))
             },
         )
         .detach_and_log_err(cx);
