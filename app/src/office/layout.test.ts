@@ -28,6 +28,26 @@ describe("buildOffice", () => {
     expect(new Set(tiles).size).toBe(n);
   });
 
+  it("grows the work area past six desks and keeps the rest of the hall after it", () => {
+    const small = buildOffice(names(6));
+    const big = buildOffice(names(13));
+    const work = (o: typeof small) => o.zones.find((z) => z.kind === "work")!;
+    expect(Object.keys(big.desks)).toHaveLength(13);
+    expect(work(big).w).toBeGreaterThan(work(small).w);
+    for (const z of big.zones.filter((z) => z.kind !== "work")) expect(z.x).toBeGreaterThanOrEqual(work(big).x + work(big).w);
+  });
+
+  it.each([1, 7, 30])("with %i bots no two pieces of solid furniture share a tile", (n) => {
+    const o = buildOffice(names(n));
+    const taken = new Set<string>();
+    for (const f of o.furniture.filter((f) => !f.kind.startsWith("rug")))
+      for (let x = f.x; x < f.x + f.w; x++)
+        for (let y = f.y; y < f.y + f.h; y++) {
+          expect(taken.has(`${x},${y}`), `${f.kind} at ${x},${y}`).toBe(false);
+          taken.add(`${x},${y}`);
+        }
+  });
+
   it.each([1, 7, 30])("with %i bots every desk reaches every spot", (n) => {
     const o = buildOffice(names(n));
     for (const desk of Object.values(o.desks))

@@ -4,7 +4,8 @@ import { useLastTool } from "../lib/useLastTool";
 import { useNow } from "../lib/useNow";
 import type { Agent, Bot } from "../lib/ipc";
 import { type Camera, fit, zoomAt } from "../office/camera";
-import { buildOffice, seatOrder, TILE } from "../office/layout";
+import { artSize } from "../office/iso";
+import { buildOffice, seatOrder } from "../office/layout";
 import { hit, Renderer } from "../office/render";
 import { DEMO_STEP_MS, demoStaff } from "../office/demo";
 import { Sim } from "../office/sim";
@@ -70,10 +71,9 @@ function Floor({ staff, now, demo }: { staff: Staff[]; now: number; demo: boolea
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const renderer = new Renderer(office);
+    const renderer = new Renderer(office, avatarUrl);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const artW = office.cols * TILE;
-    const artH = office.rows * TILE;
+    const art = artSize(office);
     let cam: Camera = { scale: 1, x: 0, y: 0 };
     let moved = false;
     let hovered: string | null = null;
@@ -83,7 +83,7 @@ function Floor({ staff, now, demo }: { staff: Staff[]; now: number; demo: boolea
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(canvas.clientWidth * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
-      if (!moved) cam = fit(canvas.width, canvas.height, artW, artH);
+      if (!moved) cam = fit(canvas.width, canvas.height, art.w, art.h);
     };
     const at = (e: MouseEvent) => {
       const box = canvas.getBoundingClientRect();
@@ -92,7 +92,7 @@ function Floor({ staff, now, demo }: { staff: Staff[]; now: number; demo: boolea
     };
     const under = (e: MouseEvent) => {
       const p = at(e);
-      return hit(sim, (p.x - cam.x) / cam.scale, (p.y - cam.y) / cam.scale);
+      return hit(office, sim, (p.x - cam.x) / cam.scale, (p.y - cam.y) / cam.scale);
     };
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
@@ -161,7 +161,7 @@ function Floor({ staff, now, demo }: { staff: Staff[]; now: number; demo: boolea
       const clock = Date.now();
       sim.still = motion.matches;
       sim.tick(dt, clock);
-      const avatars = Object.fromEntries(latest.current.map((s) => [s.bot.name, avatarUrl(avatarName(s.bot))]));
+      const avatars = Object.fromEntries(latest.current.map((s) => [s.bot.name, avatarName(s.bot)]));
       renderer.draw(ctx, cam, sim, clock, avatars, hovered, window.devicePixelRatio || 1);
     };
     frame = requestAnimationFrame(loop);
