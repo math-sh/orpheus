@@ -67,7 +67,7 @@ pub enum HubEvent {
     Usage { usage: Vec<Usage> },
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CreateAgent {
     pub project: String,
     #[serde(default)]
@@ -116,7 +116,7 @@ pub struct CreateAgent {
 }
 
 /// What `.orpheus.toml` asks to run.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectSetup {
     #[serde(flatten)]
     pub commands: Commands,
@@ -124,7 +124,7 @@ pub struct ProjectSetup {
 }
 
 /// The same task given to several agents, each on its own worktree.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RaceRequest {
     pub project: String,
     pub prompt: String,
@@ -137,7 +137,7 @@ pub struct RaceRequest {
     pub issue: Option<IssueRef>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Runner {
     #[serde(default)]
     pub kind: Option<AgentKind>,
@@ -149,7 +149,7 @@ pub struct Runner {
     pub effort: Option<String>,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SpendReport {
     pub total: Sum,
     pub projects: Vec<SpendRow>,
@@ -157,14 +157,14 @@ pub struct SpendReport {
     pub tasks: Vec<TaskSpend>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpendRow {
     pub name: String,
     #[serde(flatten)]
     pub sum: Sum,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskSpend {
     pub id: String,
     pub title: String,
@@ -188,7 +188,7 @@ fn ranked(sums: BTreeMap<String, Sum>) -> Vec<SpendRow> {
     rows
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Branches {
     pub all: Vec<String>,
     pub current: Option<String>,
@@ -198,7 +198,7 @@ pub struct Branches {
     pub older: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Archived {
     #[serde(flatten)]
     pub agent: Agent,

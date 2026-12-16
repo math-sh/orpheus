@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/orpheus-core", "crates/orpheus-cli", "app/src-tauri"]
+members = ["crates/orpheus-core", "crates/orpheus-cli", "crates/orpheus-gpui", "app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

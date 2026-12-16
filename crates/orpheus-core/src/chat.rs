@@ -17,7 +17,7 @@ const OUTPUT_LINES: usize = 40;
 const OUTPUT_CHARS: usize = 4000;
 const SUMMARY_CHARS: usize = 160;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Entry {
     User {
@@ -62,7 +62,7 @@ pub struct Cursor {
     pub offset: u64,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Chat {
     /// Absent while there is no transcript.
     pub cursor: Option<Cursor>,
@@ -73,7 +73,7 @@ pub struct Chat {
 }
 
 /// What Claude files about a subagent, apart from the conversation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Subagent {
     /// Of the call that started it, as in [`Entry::Subagent`].
     pub id: String,

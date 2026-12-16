@@ -21,7 +21,7 @@ struct BotFile {
     role: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bot {
     pub name: String,
     pub agent: AgentKind,
@@ -82,7 +82,7 @@ pub fn list(root: &Path) -> Vec<Bot> {
     bots
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BotSpec {
     pub name: String,
     #[serde(default)]
