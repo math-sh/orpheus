@@ -43,6 +43,8 @@ pub struct Saving {
     pub enabled: bool,
     pub claude: AgentDefaults,
     pub codex: AgentDefaults,
+    pub opencode: AgentDefaults,
+    pub antigravity: AgentDefaults,
     pub max_thread_messages: usize,
     pub max_live_agents: usize,
     /// Asks for short answers in the system prompt.
@@ -59,6 +61,8 @@ impl Default for Saving {
             enabled: false,
             claude: low(Some("haiku")),
             codex: low(None),
+            opencode: AgentDefaults::default(),
+            antigravity: low(None),
             max_thread_messages: 10,
             max_live_agents: 4,
             brief: true,
@@ -71,6 +75,8 @@ impl Saving {
         match kind {
             AgentKind::Claude => self.claude.clone(),
             AgentKind::Codex => self.codex.clone(),
+            AgentKind::OpenCode => self.opencode.clone(),
+            AgentKind::Antigravity => self.antigravity.clone(),
             AgentKind::Shell => AgentDefaults::default(),
         }
     }
@@ -82,6 +88,8 @@ pub struct Settings {
     pub default_agent: AgentKind,
     pub claude: AgentDefaults,
     pub codex: AgentDefaults,
+    pub opencode: AgentDefaults,
+    pub antigravity: AgentDefaults,
     pub notifications: Notifications,
     /// Action to key combination; a missing action keeps the interface default.
     pub shortcuts: BTreeMap<String, String>,
@@ -101,6 +109,8 @@ impl Default for Settings {
             default_agent: AgentKind::Claude,
             claude: AgentDefaults::default(),
             codex: AgentDefaults::default(),
+            opencode: AgentDefaults::default(),
+            antigravity: AgentDefaults::default(),
             notifications: Notifications::default(),
             shortcuts: BTreeMap::new(),
             worktrees_dir: None,
@@ -179,6 +189,8 @@ impl Settings {
         match kind {
             AgentKind::Claude => self.claude.clone(),
             AgentKind::Codex => self.codex.clone(),
+            AgentKind::OpenCode => self.opencode.clone(),
+            AgentKind::Antigravity => self.antigravity.clone(),
             AgentKind::Shell => AgentDefaults::default(),
         }
     }
@@ -199,8 +211,12 @@ impl Settings {
         for agent in [
             &mut self.claude,
             &mut self.codex,
+            &mut self.opencode,
+            &mut self.antigravity,
             &mut self.saving.claude,
             &mut self.saving.codex,
+            &mut self.saving.opencode,
+            &mut self.saving.antigravity,
         ] {
             agent.model = text(&agent.model);
             agent.effort = text(&agent.effort);
